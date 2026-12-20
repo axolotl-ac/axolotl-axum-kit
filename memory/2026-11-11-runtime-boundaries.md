@@ -2,9 +2,9 @@
 
 ## Changes
 
-- Issue [#44](https://github.com/HiruneWorks/hirune-axum-kit/issues/44) tracks session
+- Issue [#44](https://github.com/axolotl-ac/axolotl-axum-kit/issues/44) tracks session
   expiry representation, job failure correlation, and HTTP shutdown budgets.
-- Draft PR [#45](https://github.com/HiruneWorks/hirune-axum-kit/pull/45) contains the
+- Draft PR [#45](https://github.com/axolotl-ac/axolotl-axum-kit/pull/45) contains the
   changes in separate session, worker, and HTTP commits.
 - `identity/session_expiry.rs` uses checked duration construction and timestamp
   addition. Startup validates idle and absolute lifetimes against current time.

@@ -63,7 +63,7 @@ pub fn verify(root: &Path) -> Result<()> {
     for file in ["Cargo.toml", "Cargo.lock"] {
         let path = copy.join(file);
         let contents = fs::read_to_string(&path)?
-            .replace("name = \"hirune-axum-kit\"", "name = \"renamed-service\"");
+            .replace("name = \"axolotl-axum-kit\"", "name = \"renamed-service\"");
         fs::write(path, contents)?;
     }
     run(Command::new("cargo")

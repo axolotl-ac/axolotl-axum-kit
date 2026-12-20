@@ -34,7 +34,7 @@ implementation choices within the agreed architecture do not need approval.
 Write concise English comments only where the code does not explain a reason or
 invariant. Describe why a lock, boundary, or exception matters. Do not narrate
 obvious statements. Keep public code and documentation independent of private
-reference projects. This project is authored as Hirune Axum Kit, copyright 2026
+reference projects. This project is authored as Axolotl Axum Kit, copyright 2026
 Levi Laine, under Apache-2.0; do not add template-origin attribution to its prose.
 Preserve any legally required third-party notices when adding third-party code.
 

@@ -34,4 +34,4 @@
 ## Remaining work
 
 - Hosted release-image and two-node acceptance are tracked in
-  [PR #78](https://github.com/HiruneWorks/hirune-axum-kit/pull/78).
+  [PR #78](https://github.com/axolotl-ac/axolotl-axum-kit/pull/78).

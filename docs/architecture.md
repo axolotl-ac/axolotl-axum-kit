@@ -1,6 +1,6 @@
 # Architecture
 
-Hirune Axum Kit is a source template for one service. Copy the repository, change
+Axolotl Axum Kit is a source template for one service. Copy the repository, change
 the application name and settings, and own the result. Internal crates are not
 independently published products. Template updates do not migrate copied apps.
 

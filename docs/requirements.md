@@ -9,7 +9,7 @@ requirements. It does not establish that verification steps passed.
 | Area | Required direction |
 | --- | --- |
 | Deliverable | A fresh, self-contained Rust source template, owned by each project that copies it. No backward compatibility with reference projects is required. |
-| Ownership | Hirune Axum Kit; copyright 2026 Levi Laine; Apache-2.0. No template-origin branding in project prose. |
+| Ownership | Axolotl Axum Kit; copyright 2026 Levi Laine; Apache-2.0. No template-origin branding in project prose. |
 | Core stack | Axum, SeaORM, Tokio, structured tracing, MJML email templates, and justfile commands. |
 | Operational layout | `.envs/` owns environment examples and ignored secrets; `compose/` owns container/local configuration; `deploy/` owns deployment wiring and commands. |
 | Design | Independently reasoned crate and file boundaries. References demonstrate useful behavior, not a prescribed crate diagram. |

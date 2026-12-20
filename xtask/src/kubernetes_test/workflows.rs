@@ -98,7 +98,7 @@ impl Fixture {
             Uuid::parse_str(client)?;
             crate::run(&mut self.kubectl(&[
                 "exec",
-                "deployment/hirune-api",
+                "deployment/axolotl-api",
                 "--",
                 "manage",
                 "set-api-client-quota",
@@ -144,7 +144,7 @@ impl Fixture {
         let deadline = if profile == "extended" { 600 } else { 300 };
         let job = json!({"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"fixture-workflows"},
         "spec":{"backoffLimit":0,"activeDeadlineSeconds":deadline,"template":{
-            "metadata":{"labels":{"app.kubernetes.io/part-of":"hirune-kit","app.kubernetes.io/component":"tunnel"}},
+            "metadata":{"labels":{"app.kubernetes.io/part-of":"axolotl-kit","app.kubernetes.io/component":"tunnel"}},
             "spec":{"automountServiceAccountToken":false,"restartPolicy":"Never",
                 "securityContext":{"runAsNonRoot":true,"runAsUser":12345,"runAsGroup":12345,"fsGroup":12345},
                 "initContainers":[{"name":"wait-network","image":"python:3.14-alpine",

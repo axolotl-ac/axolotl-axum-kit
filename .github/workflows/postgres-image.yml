@@ -34,17 +34,17 @@ jobs:
           docker build --file compose/production/postgres/Dockerfile \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --tag hirune-postgres-pgbackrest:candidate .
+            --tag axolotl-postgres-pgbackrest:candidate .
       - name: Build application migration image
-        run: docker build --file compose/production/app/Dockerfile --tag hirune-kit:postgres-verification .
+        run: docker build --file compose/production/app/Dockerfile --tag axolotl-kit:postgres-verification .
       - name: Verify the PostgreSQL candidate and physical recovery
         run: python3 -u compose/data-services/verify.py
         env:
-          DATA_TEST_APP_IMAGE: hirune-kit:postgres-verification
-          DATA_TEST_POSTGRES_IMAGE: hirune-postgres-pgbackrest:candidate
+          DATA_TEST_APP_IMAGE: axolotl-kit:postgres-verification
+          DATA_TEST_POSTGRES_IMAGE: axolotl-postgres-pgbackrest:candidate
       - name: Export the tested PostgreSQL image
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/postgres-v')
-        run: docker save --output "$RUNNER_TEMP/postgres-candidate.tar" hirune-postgres-pgbackrest:candidate
+        run: docker save --output "$RUNNER_TEMP/postgres-candidate.tar" axolotl-postgres-pgbackrest:candidate
       - uses: actions/upload-artifact@v7
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/postgres-v')
         with:
@@ -77,7 +77,7 @@ jobs:
         run: |
           docker load --input "$RUNNER_TEMP/amd64/postgres-candidate.tar"
           docker load --input "$RUNNER_TEMP/arm64/image.tar"
-          python3 scripts/verify_container_archive.py "$RUNNER_TEMP/amd64/postgres-candidate.tar" hirune-postgres-pgbackrest:candidate
+          python3 scripts/verify_container_archive.py "$RUNNER_TEMP/amd64/postgres-candidate.tar" axolotl-postgres-pgbackrest:candidate
           python3 scripts/verify_container_archive.py "$RUNNER_TEMP/arm64/image.tar" "$ARM64_POSTGRES"
       - name: Publish both verified PostgreSQL platforms
         env:
@@ -87,5 +87,5 @@ jobs:
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
           repository="ghcr.io/${GITHUB_REPOSITORY,,}-postgres"
           version="${GITHUB_REF_NAME#postgres-v}"
-          reference="$(python3 scripts/publish_multiarch_image.py "$repository" "$version" hirune-postgres-pgbackrest:candidate "$ARM64_POSTGRES")"
+          reference="$(python3 scripts/publish_multiarch_image.py "$repository" "$version" axolotl-postgres-pgbackrest:candidate "$ARM64_POSTGRES")"
           printf 'POSTGRES_IMAGE=%s\n' "$reference" >> "$GITHUB_STEP_SUMMARY"

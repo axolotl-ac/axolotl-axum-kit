@@ -15,7 +15,7 @@ import urllib.parse
 import urllib.request
 import uuid
 
-BASE = "http://hirune-apisix:9080"
+BASE = "http://axolotl-apisix:9080"
 STATE = pathlib.Path("/tmp/account.json")
 STOP = pathlib.Path("/tmp/traffic-stop")
 DONE = pathlib.Path("/tmp/traffic-result.json")
@@ -222,17 +222,17 @@ def cannot_connect(host, port):
 
 def private_ingress():
     request("GET", "/health/ready", expected=204)
-    cannot_connect("hirune-api", 3000)
-    cannot_connect("hirune-edge-valkey", 6379)
+    cannot_connect("axolotl-api", 3000)
+    cannot_connect("axolotl-edge-valkey", 6379)
     cannot_connect("seaweedfs", 8333)
     cannot_connect("meilisearch", 7700)
     print("Tunnel-labelled Pod can reach APISIX and cannot bypass it to the API or Valkey.")
 
 
 def denied_ingress():
-    cannot_connect("hirune-apisix", 9080)
-    cannot_connect("hirune-api", 3000)
-    cannot_connect("hirune-edge-valkey", 6379)
+    cannot_connect("axolotl-apisix", 9080)
+    cannot_connect("axolotl-api", 3000)
+    cannot_connect("axolotl-edge-valkey", 6379)
     cannot_connect("storage-public", 8081)
     print("Untrusted Pod cannot connect to APISIX, the API, or Valkey.")
 

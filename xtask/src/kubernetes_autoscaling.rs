@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-const RESUME_REPLICAS: &str = "hirune.axum-kit/resume-replicas";
+const RESUME_REPLICAS: &str = "axolotl.axum-kit/resume-replicas";
 const LAST_APPLIED: &str = "kubectl.kubernetes.io/last-applied-configuration";
 
 struct Autoscaler {
@@ -80,7 +80,7 @@ impl Autoscaling {
             );
             ensure!(maximum >= minimum, "HPA maxReplicas is below minReplicas");
             ensure!(
-                deployment != "hirune-edge-valkey",
+                deployment != "axolotl-edge-valkey",
                 "Valkey cannot use independent autoscaled replicas"
             );
             let scaler = Autoscaler {
@@ -284,23 +284,23 @@ mod tests {
     #[test]
     fn native_maintenance_requires_positive_minimum_only_for_selected_targets() {
         let mut hpa = json!({"kind":"HorizontalPodAutoscaler","metadata":{"name":"api"},
-            "spec":{"scaleTargetRef":{"apiVersion":"apps/v1","kind":"Deployment","name":"hirune-api"},"minReplicas":0,"maxReplicas":4}});
-        assert!(Autoscaling::from_resources(&[hpa.clone()], &["hirune-api"]).is_err());
+            "spec":{"scaleTargetRef":{"apiVersion":"apps/v1","kind":"Deployment","name":"axolotl-api"},"minReplicas":0,"maxReplicas":4}});
+        assert!(Autoscaling::from_resources(&[hpa.clone()], &["axolotl-api"]).is_err());
         assert!(
-            Autoscaling::from_resources(&[hpa.clone()], &["hirune-worker"])
+            Autoscaling::from_resources(&[hpa.clone()], &["axolotl-worker"])
                 .unwrap()
                 .targets
                 .is_empty()
         );
         hpa["spec"].as_object_mut().unwrap().remove("minReplicas");
         assert_eq!(
-            Autoscaling::from_resources(&[hpa.clone()], &["hirune-api"])
+            Autoscaling::from_resources(&[hpa.clone()], &["axolotl-api"])
                 .unwrap()
-                .targets["hirune-api"]
+                .targets["axolotl-api"]
                 .minimum,
             1
         );
-        assert!(Autoscaling::from_resources(&[hpa.clone(), hpa], &["hirune-api"]).is_err());
+        assert!(Autoscaling::from_resources(&[hpa.clone(), hpa], &["axolotl-api"]).is_err());
     }
 
     #[test]

@@ -69,7 +69,7 @@ impl Fixture {
                 "spec":{"selector":{"fixture":name},"ports":[{"port":port,"targetPort":port}]}}),
             );
         }
-        let applications = json!({"podSelector":{"matchLabels":{"app.kubernetes.io/part-of":"hirune-kit"},
+        let applications = json!({"podSelector":{"matchLabels":{"app.kubernetes.io/part-of":"axolotl-kit"},
             "matchExpressions":[{"key":"app.kubernetes.io/component","operator":"In","values":["api","worker","maintenance"]}]}});
         for (name, port, from) in [
             (
@@ -82,7 +82,7 @@ impl Fixture {
                 "storage-public",
                 8081,
                 json!([{"podSelector":{"matchLabels":{
-                "app.kubernetes.io/part-of":"hirune-kit","app.kubernetes.io/component":"tunnel"}}}]),
+                "app.kubernetes.io/part-of":"axolotl-kit","app.kubernetes.io/component":"tunnel"}}}]),
             ),
         ] {
             resources.push(json!({"apiVersion":"networking.k8s.io/v1","kind":"NetworkPolicy",
@@ -98,7 +98,7 @@ impl Fixture {
             .resources
             .iter()
             .find(|resource| {
-                resource["kind"] == "Deployment" && resource["metadata"]["name"] == "hirune-worker"
+                resource["kind"] == "Deployment" && resource["metadata"]["name"] == "axolotl-worker"
             })
             .context("worker deployment missing")?;
         let mut template = worker["spec"]["template"].clone();

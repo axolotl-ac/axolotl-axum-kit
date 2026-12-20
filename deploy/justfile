@@ -25,7 +25,7 @@ maintenance environment action="status":
 status environment:
     cargo xtask deploy-k3s status "$1"
 
-logs environment deployment="hirune-api":
+logs environment deployment="axolotl-api":
     cargo xtask deploy-k3s logs "$1" "$2"
 
 manage environment +arguments:

@@ -1,32 +1,32 @@
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: hirune-api
+  name: axolotl-api
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: api
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: hirune-apisix
+  name: axolotl-apisix
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: gateway
 ---
 apiVersion: policy/v1
 kind: PodDisruptionBudget
 metadata:
-  name: hirune-cloudflared
+  name: axolotl-cloudflared
 spec:
   minAvailable: 1
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: tunnel

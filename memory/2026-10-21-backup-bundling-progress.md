@@ -23,7 +23,7 @@
 - `cargo fmt --all -- --check` and `git diff --check` passed.
 - `cargo clippy --locked --package xtask --all-targets -- -D warnings` passed.
 - Python syntax validation passed.
-- `DATA_TEST_APP_IMAGE=hirune-kit:presigned-k3s python -u
+- `DATA_TEST_APP_IMAGE=axolotl-kit:presigned-k3s python -u
   compose/data-services/verify.py` passed after correcting checkout line endings.
   The fixture built the changed PostgreSQL image and used the existing release
   application image for migrations. Actual encrypted full/differential backups,

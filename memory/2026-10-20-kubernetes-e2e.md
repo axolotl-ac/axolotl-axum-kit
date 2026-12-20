@@ -122,7 +122,7 @@
 
 ## Remaining work
 
-- Final deployed acceptance is reported in [PR #21 checks](https://github.com/HiruneWorks/hirune-axum-kit/pull/21/checks).
+- Final deployed acceptance is reported in [PR #21 checks](https://github.com/axolotl-ac/axolotl-axum-kit/pull/21/checks).
   The startup gate still requires the next canonical two-node execution.
 - Real Tunnel, browser Fetch, external providers, target-cluster drain, and
   production capacity require their own acceptance when those boundaries change.

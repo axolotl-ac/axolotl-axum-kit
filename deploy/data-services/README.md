@@ -123,7 +123,7 @@ Configure the matching Kubernetes overlay:
 
 1. Set runtime and maintenance `DATABASE_URL` values to this host's private bind
    address and selected PostgreSQL port. Use the corresponding role/password and
-   `hirune_dev` or `hirune_prod` database.
+   `axolotl_dev` or `axolotl_prod` database.
 2. Set `MIGRATION_DATABASE_URL` to the schema-owner connection. In the same
    `k3s/migration.env`, set `MIGRATION_RUNTIME_ROLE=runtime` and
    `MIGRATION_MAINTENANCE_ROLE=maintenance`.

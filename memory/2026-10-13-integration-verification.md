@@ -33,11 +33,11 @@
 - Local `K6_PROFILE=extended just load-test`: twenty virtual users for two minutes;
   19,620 requests/checks, zero failures, and HTTP p95 145.15 ms. The earlier smoke
   profile also passed; this is not production capacity evidence.
-- [Implementation CI](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/38407100181)
+- [Implementation CI](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/38407100181)
   passed on the implementation commit. The verify job completed every canonical
   command, including copied-template tests and smoke k6, in 8m26s. The production
   Linux release image built successfully in the container job in 9m19s.
-- [CodeQL execution](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/38407098256)
+- [CodeQL execution](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/38407098256)
   completed successfully for Rust and JavaScript. This records execution status,
   not a claim that all security risks are absent.
 - Removed only owned disposable test projects and volumes. No running user

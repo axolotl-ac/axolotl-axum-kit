@@ -80,7 +80,7 @@
   A fixture-only hard spread now selects each Pod-template revision independently
   of terminating Pods. Production scheduling policy stays preferred. Astra
   reviewed this correction; distinct-node, availability, and traffic checks remain.
-- Remote [CI run 39108883562](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/39108883562)
+- Remote [CI run 39108883562](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/39108883562)
   passed for `3e83972579c55c035b48f26897c2670de37de4ca`. General Rust, DB, API,
   process, file/content, deployment, load, and renamed-template checks passed.
   The canonical release image passed production acceptance and actual encrypted

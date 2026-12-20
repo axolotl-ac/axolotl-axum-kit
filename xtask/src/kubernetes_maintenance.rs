@@ -9,9 +9,9 @@ use std::{
 #[cfg(all(test, unix))]
 mod gateway_recovery_tests;
 
-pub const CONFIG_MAP: &str = "hirune-gateway-maintenance";
+pub const CONFIG_MAP: &str = "axolotl-gateway-maintenance";
 const GATEWAY_SELECTOR: &str =
-    "app.kubernetes.io/part-of=hirune-kit,app.kubernetes.io/component=gateway";
+    "app.kubernetes.io/part-of=axolotl-kit,app.kubernetes.io/component=gateway";
 
 pub fn state(target: &Target) -> Result<Option<Value>> {
     let result = target

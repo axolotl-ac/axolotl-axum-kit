@@ -1,9 +1,9 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: hirune-api
+  name: axolotl-api
   labels:
-    app.kubernetes.io/part-of: hirune-kit
+    app.kubernetes.io/part-of: axolotl-kit
     app.kubernetes.io/component: api
 spec:
   replicas: 2
@@ -14,12 +14,12 @@ spec:
       maxSurge: 1
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: api
   template:
     metadata:
       labels:
-        app.kubernetes.io/part-of: hirune-kit
+        app.kubernetes.io/part-of: axolotl-kit
         app.kubernetes.io/component: api
     spec:
       automountServiceAccountToken: false
@@ -36,20 +36,20 @@ spec:
           whenUnsatisfiable: ScheduleAnyway
           labelSelector:
             matchLabels:
-              app.kubernetes.io/part-of: hirune-kit
+              app.kubernetes.io/part-of: axolotl-kit
               app.kubernetes.io/component: api
       containers:
         - name: api
-          image: hirune-kit
+          image: axolotl-kit
           command: [api]
           ports: [{name: http, containerPort: 3000}]
           envFrom:
-            - configMapRef: {name: hirune-settings}
-            - secretRef: {name: hirune-app-secrets}
+            - configMapRef: {name: axolotl-settings}
+            - secretRef: {name: axolotl-app-secrets}
           env:
             - name: DATABASE_URL
               valueFrom:
-                secretKeyRef: {name: hirune-runtime-database, key: DATABASE_URL}
+                secretKeyRef: {name: axolotl-runtime-database, key: DATABASE_URL}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -82,23 +82,23 @@ spec:
 apiVersion: v1
 kind: Service
 metadata:
-  name: hirune-api
+  name: axolotl-api
   labels:
-    app.kubernetes.io/part-of: hirune-kit
+    app.kubernetes.io/part-of: axolotl-kit
     app.kubernetes.io/component: api
 spec:
   type: ClusterIP
   selector:
-    app.kubernetes.io/part-of: hirune-kit
+    app.kubernetes.io/part-of: axolotl-kit
     app.kubernetes.io/component: api
   ports: [{name: http, port: 3000, targetPort: http}]
 ---
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: hirune-worker
+  name: axolotl-worker
   labels:
-    app.kubernetes.io/part-of: hirune-kit
+    app.kubernetes.io/part-of: axolotl-kit
     app.kubernetes.io/component: worker
 spec:
   replicas: 1
@@ -107,12 +107,12 @@ spec:
     rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: worker
   template:
     metadata:
       labels:
-        app.kubernetes.io/part-of: hirune-kit
+        app.kubernetes.io/part-of: axolotl-kit
         app.kubernetes.io/component: worker
     spec:
       automountServiceAccountToken: false
@@ -125,15 +125,15 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: worker
-          image: hirune-kit
+          image: axolotl-kit
           command: [worker]
           envFrom:
-            - configMapRef: {name: hirune-settings}
-            - secretRef: {name: hirune-app-secrets}
+            - configMapRef: {name: axolotl-settings}
+            - secretRef: {name: axolotl-app-secrets}
           env:
             - name: DATABASE_URL
               valueFrom:
-                secretKeyRef: {name: hirune-runtime-database, key: DATABASE_URL}
+                secretKeyRef: {name: axolotl-runtime-database, key: DATABASE_URL}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -149,9 +149,9 @@ spec:
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: hirune-maintenance
+  name: axolotl-maintenance
   labels:
-    app.kubernetes.io/part-of: hirune-kit
+    app.kubernetes.io/part-of: axolotl-kit
     app.kubernetes.io/component: maintenance
 spec:
   replicas: 1
@@ -160,12 +160,12 @@ spec:
     rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
   selector:
     matchLabels:
-      app.kubernetes.io/part-of: hirune-kit
+      app.kubernetes.io/part-of: axolotl-kit
       app.kubernetes.io/component: maintenance
   template:
     metadata:
       labels:
-        app.kubernetes.io/part-of: hirune-kit
+        app.kubernetes.io/part-of: axolotl-kit
         app.kubernetes.io/component: maintenance
     spec:
       automountServiceAccountToken: false
@@ -178,15 +178,15 @@ spec:
         seccompProfile: {type: RuntimeDefault}
       containers:
         - name: maintenance
-          image: hirune-kit
+          image: axolotl-kit
           command: [maintenance]
           envFrom:
-            - configMapRef: {name: hirune-settings}
-            - secretRef: {name: hirune-app-secrets}
+            - configMapRef: {name: axolotl-settings}
+            - secretRef: {name: axolotl-app-secrets}
           env:
             - name: DATABASE_URL
               valueFrom:
-                secretKeyRef: {name: hirune-maintenance-database, key: DATABASE_URL}
+                secretKeyRef: {name: axolotl-maintenance-database, key: DATABASE_URL}
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true

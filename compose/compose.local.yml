@@ -1,4 +1,4 @@
-name: hirune-axum-kit
+name: axolotl-axum-kit
 
 services:
   postgres:

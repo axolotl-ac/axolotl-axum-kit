@@ -6,14 +6,14 @@ use serde_json::{Value, json};
 use std::time::Duration;
 use std::{io::Write, path::Path, process::Stdio};
 
-pub const APPLICATIONS: &[&str] = &["hirune-api", "hirune-worker", "hirune-maintenance"];
+pub const APPLICATIONS: &[&str] = &["axolotl-api", "axolotl-worker", "axolotl-maintenance"];
 pub const DEPLOYMENTS: &[&str] = &[
-    "hirune-api",
-    "hirune-worker",
-    "hirune-maintenance",
-    "hirune-apisix",
-    "hirune-cloudflared",
-    "hirune-edge-valkey",
+    "axolotl-api",
+    "axolotl-worker",
+    "axolotl-maintenance",
+    "axolotl-apisix",
+    "axolotl-cloudflared",
+    "axolotl-edge-valkey",
 ];
 
 #[derive(Clone, Copy, PartialEq)]
@@ -104,7 +104,7 @@ pub fn from_arguments() -> Result<()> {
             "logs" => {
                 ensure!(
                     extra.len() == 1 && DEPLOYMENTS.contains(&extra[0]),
-                    "logs requires a hirune Deployment name"
+                    "logs requires a axolotl Deployment name"
                 );
                 crate::run(&mut target.kubectl(&[
                     "logs",
@@ -118,7 +118,7 @@ pub fn from_arguments() -> Result<()> {
                 ensure!(!extra.is_empty(), "manage requires a management command");
                 crate::run(
                     target
-                        .kubectl(&["exec", "deployment/hirune-api", "--", "manage"])
+                        .kubectl(&["exec", "deployment/axolotl-api", "--", "manage"])
                         .args(extra),
                 )
             }
@@ -126,7 +126,7 @@ pub fn from_arguments() -> Result<()> {
                 ensure!(extra.is_empty(), "cleanup takes only an environment");
                 crate::run(&mut target.kubectl(&[
                     "exec",
-                    "deployment/hirune-maintenance",
+                    "deployment/axolotl-maintenance",
                     "--",
                     "manage",
                     "cleanup",
@@ -173,9 +173,9 @@ pub fn deploy(deployment: &Deployment, mode: Mode) -> Result<()> {
             .collect()
     };
     apply(target, select("Namespace"))?;
-    jobs::inspect(target, "hirune-migration")?;
-    jobs::inspect(target, "hirune-migration-check")?;
-    let check = resource(deployment, "Job", "hirune-migration-check")?.clone();
+    jobs::inspect(target, "axolotl-migration")?;
+    jobs::inspect(target, "axolotl-migration-check")?;
+    let check = resource(deployment, "Job", "axolotl-migration-check")?.clone();
     let secret = &check["spec"]["template"]["spec"]["containers"][0]["env"][0]["valueFrom"]["secretKeyRef"]
         ["name"];
     let credentials: Vec<_> = deployment
@@ -196,7 +196,7 @@ pub fn deploy(deployment: &Deployment, mode: Mode) -> Result<()> {
         "get",
         "deployments",
         "-l",
-        "app.kubernetes.io/part-of=hirune-kit",
+        "app.kubernetes.io/part-of=axolotl-kit",
     ])?;
     let running = APPLICATIONS.iter().all(|name| {
         applications["items"].as_array().is_some_and(|items| {
@@ -237,16 +237,16 @@ pub fn deploy(deployment: &Deployment, mode: Mode) -> Result<()> {
     // Upgrade old gateways to the maintenance-aware configuration before stopping apps.
     autoscaling.apply(
         target,
-        vec![resource(deployment, "Deployment", "hirune-apisix")?.clone()],
+        vec![resource(deployment, "Deployment", "axolotl-apisix")?.clone()],
     )?;
-    rollout(target, "hirune-apisix")?;
+    rollout(target, "axolotl-apisix")?;
     if mode == Mode::Drain {
         maintenance::set(target, true)?;
         stop(target, APPLICATIONS)?;
     }
     jobs::run(
         target,
-        resource(deployment, "Job", "hirune-migration")?.clone(),
+        resource(deployment, "Job", "axolotl-migration")?.clone(),
         Duration::from_secs(630),
     )?;
     autoscaling.apply(
@@ -254,14 +254,14 @@ pub fn deploy(deployment: &Deployment, mode: Mode) -> Result<()> {
         deployment
             .resources
             .iter()
-            .filter(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "hirune-edge-valkey")
+            .filter(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "axolotl-edge-valkey")
             .cloned()
             .collect(),
     )?;
     crate::run(&mut target.kubectl(&[
         "rollout",
         "status",
-        "deployment/hirune-edge-valkey",
+        "deployment/axolotl-edge-valkey",
         "--timeout=300s",
     ]))?;
     autoscaling.apply(
@@ -269,7 +269,7 @@ pub fn deploy(deployment: &Deployment, mode: Mode) -> Result<()> {
         deployment
             .resources
             .iter()
-            .filter(|r| r["kind"] == "Deployment" && r["metadata"]["name"] != "hirune-edge-valkey")
+            .filter(|r| r["kind"] == "Deployment" && r["metadata"]["name"] != "axolotl-edge-valkey")
             .cloned()
             .collect(),
     )?;
@@ -322,9 +322,9 @@ pub(crate) fn stop(target: &Target, deployments: &[&str]) -> Result<()> {
         }
     }
     let selector = if deployments == APPLICATIONS {
-        "app.kubernetes.io/part-of=hirune-kit,app.kubernetes.io/component in (api,worker,maintenance)"
+        "app.kubernetes.io/part-of=axolotl-kit,app.kubernetes.io/component in (api,worker,maintenance)"
     } else {
-        "app.kubernetes.io/part-of=hirune-kit,app.kubernetes.io/component in (api,worker,maintenance,gateway,tunnel,edge-counter)"
+        "app.kubernetes.io/part-of=axolotl-kit,app.kubernetes.io/component in (api,worker,maintenance,gateway,tunnel,edge-counter)"
     };
     crate::run(&mut target.kubectl(&[
         "wait",

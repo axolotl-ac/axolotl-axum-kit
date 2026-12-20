@@ -54,8 +54,8 @@ and prod. Each namespace also has its own disposable Valkey. Both hosted environ
 The deployment name `dev` does not disable production security rules.
 
 Set `KUBE_CONTEXT` to an existing context from your kubeconfig. Set
-`KUBE_NAMESPACE` to match the overlay's `namespace`. Dev defaults to `hirune-dev`;
-prod defaults to `hirune-prod`. Contexts can select separate clusters or the same
+`KUBE_NAMESPACE` to match the overlay's `namespace`. Dev defaults to `axolotl-dev`;
+prod defaults to `axolotl-prod`. Contexts can select separate clusters or the same
 cluster with separate namespaces. Every operator command validates the rendered
 namespace and supplies both context and namespace explicitly. It does not follow
 the kubeconfig's current context. These settings select targets; Kubernetes RBAC
@@ -79,7 +79,7 @@ just up dev
 just check prod
 just up prod
 just status prod
-just logs prod hirune-api
+just logs prod axolotl-api
 just manage prod set-api-client-quota UUID 100 10000
 just cleanup prod
 ```

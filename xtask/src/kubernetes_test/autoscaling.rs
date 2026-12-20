@@ -20,7 +20,7 @@ impl Fixture {
         )?;
         self.apply(hpa)?;
         self.wait_autoscaling(true)?;
-        let hpa = self.json(&["get", "hpa", "hirune-api"])?;
+        let hpa = self.json(&["get", "hpa", "axolotl-api"])?;
         let pods = self.api_pods()?;
         let path = profile.join("kustomization.yaml");
         let mut kustomization: Value = serde_yaml_ng::from_str(&fs::read_to_string(&path)?)?;
@@ -38,7 +38,7 @@ impl Fixture {
                 .any(|old| old["metadata"]["uid"] == pod["metadata"]["uid"])),
             "HPA ownership transfer replaced API Pods"
         );
-        let api = self.json(&["get", "deployment", "hirune-api"])?;
+        let api = self.json(&["get", "deployment", "axolotl-api"])?;
         let previous: Value = serde_json::from_str(
             api["metadata"]["annotations"]["kubectl.kubernetes.io/last-applied-configuration"]
                 .as_str()
@@ -54,7 +54,7 @@ impl Fixture {
             .as_array_mut()
             .context("patches missing")?
             .push(json!({
-            "target":{"kind":"Deployment","name":"hirune-api"},
+            "target":{"kind":"Deployment","name":"axolotl-api"},
             "patch":"- op: remove\n  path: /spec/replicas\n"}));
         fs::write(path, serde_yaml_ng::to_string(&kustomization)?)?;
         let mut invalid = self.deployment()?;
@@ -84,13 +84,13 @@ impl Fixture {
     }
 
     fn assert_autoscaling(&self, original: &Value, active: bool) -> Result<()> {
-        let hpa = self.json(&["get", "hpa", "hirune-api"])?;
+        let hpa = self.json(&["get", "hpa", "axolotl-api"])?;
         ensure!(
             hpa["metadata"]["uid"] == original["metadata"]["uid"]
                 && hpa["spec"] == original["spec"],
             "deployment changed HPA identity or settings"
         );
-        let api = self.json(&["get", "deployment", "hirune-api"])?;
+        let api = self.json(&["get", "deployment", "axolotl-api"])?;
         ensure!(
             api["spec"]["replicas"] == if active { 3 } else { 0 },
             "unexpected HPA target replica count"
@@ -101,7 +101,7 @@ impl Fixture {
                 "API Pods remained during migration maintenance"
             );
             ensure!(
-                api["metadata"]["annotations"]["hirune.axum-kit/resume-replicas"] == "3",
+                api["metadata"]["annotations"]["axolotl.axum-kit/resume-replicas"] == "3",
                 "saved HPA replica count was lost"
             );
         }
@@ -111,8 +111,8 @@ impl Fixture {
     fn wait_autoscaling(&self, active: bool) -> Result<()> {
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
-            let hpa = self.json(&["get", "hpa", "hirune-api"])?;
-            let api = self.json(&["get", "deployment", "hirune-api"])?;
+            let hpa = self.json(&["get", "hpa", "axolotl-api"])?;
+            let api = self.json(&["get", "deployment", "axolotl-api"])?;
             let observed = hpa["status"]["conditions"]
                 .as_array()
                 .is_some_and(|conditions| {
@@ -141,7 +141,7 @@ impl Fixture {
         let job = failing
             .resources
             .iter_mut()
-            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "hirune-migration")
+            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "axolotl-migration")
             .context("migration missing")?;
         job["spec"]["template"]["spec"]["containers"][0]["command"] =
             json!(["sh", "-c", "migration && exit 1"]);
@@ -149,7 +149,7 @@ impl Fixture {
             .err()
             .context("HPA migration failure was ignored")?;
         ensure!(
-            error.to_string().contains("hirune-migration failed"),
+            error.to_string().contains("axolotl-migration failed"),
             "unexpected HPA migration failure: {error}"
         );
         self.wait_autoscaling(false)?;
@@ -184,7 +184,7 @@ impl Fixture {
         let restored = crate::run(&mut self.kubectl(&[
             "label",
             "pod/trusted-probe",
-            "app.kubernetes.io/part-of=hirune-kit",
+            "app.kubernetes.io/part-of=axolotl-kit",
         ]));
         repeated?;
         restored?;
@@ -192,7 +192,7 @@ impl Fixture {
         self.wait_autoscaling(true)?;
         self.assert_autoscaling(autoscaler, true)?;
         // The live controller must still restore the minimum after release recovery.
-        crate::run(&mut self.kubectl(&["scale", "deployment/hirune-api", "--replicas=2"]))?;
+        crate::run(&mut self.kubectl(&["scale", "deployment/axolotl-api", "--replicas=2"]))?;
         self.wait_autoscaling(true)?;
         self.assert_autoscaling(autoscaler, true)?;
         println!("{}", self.probe("retained-authority")?.trim());

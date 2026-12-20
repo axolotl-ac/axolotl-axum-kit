@@ -231,7 +231,7 @@ See [jobs and mail](behavior/jobs-and-mail.md).
 
 ## Container
 
-Build with `docker build -f compose/production/app/Dockerfile -t hirune-kit .`.
+Build with `docker build -f compose/production/app/Dockerfile -t axolotl-kit .`.
 The default entrypoint is the API.
 Select `--entrypoint worker`, `--entrypoint migration`, or `--entrypoint manage`
 for other roles. The image runs as a non-root user and contains no source keys.

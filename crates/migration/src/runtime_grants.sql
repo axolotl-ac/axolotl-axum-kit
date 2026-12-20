@@ -1,7 +1,7 @@
 DO $$
 DECLARE
-    runtime_role text := current_setting('hirune.runtime_role');
-    maintenance_role text := current_setting('hirune.maintenance_role');
+    runtime_role text := current_setting('axolotl.runtime_role');
+    maintenance_role text := current_setting('axolotl.maintenance_role');
     selected_role text;
     relation record;
     permission_list text;

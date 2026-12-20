@@ -19,7 +19,7 @@ mod database;
 mod services;
 mod workflows;
 
-const NAMESPACE: &str = "hirune-prod";
+const NAMESPACE: &str = "axolotl-prod";
 const NODE_IMAGE: &str = "rancher/k3s:v1.37.1-k3s1";
 const POSTGRES_IMAGE: &str = "postgres:19-alpine";
 const IMAGES: &[&str] = &[
@@ -46,7 +46,7 @@ pub(crate) fn configure_api_spread(profile: &Path) -> Result<()> {
         .open(profile.join("kustomization.yaml"))?;
     writeln!(
         kustomization,
-        "\npatches:\n  - path: api-spread.yaml\n    target:\n      kind: Deployment\n      name: hirune-api"
+        "\npatches:\n  - path: api-spread.yaml\n    target:\n      kind: Deployment\n      name: axolotl-api"
     )?;
     Ok(())
 }
@@ -277,7 +277,7 @@ impl Fixture {
             "--timeout=180s",
         ]))?;
         // The default context is deliberately unusable. Every deployment operation must bind its target.
-        crate::run(&mut self.kubectl(&["config", "set", "current-context", "hirune-do-not-use"]))?;
+        crate::run(&mut self.kubectl(&["config", "set", "current-context", "axolotl-do-not-use"]))?;
         self.prepare(image)?;
         let dev_before = self.prepare_other_environment()?;
         self.check_unfinished_migration()?;
@@ -299,7 +299,7 @@ impl Fixture {
         Uuid::parse_str(client_id)?;
         crate::run(&mut self.kubectl(&[
             "exec",
-            "deployment/hirune-api",
+            "deployment/axolotl-api",
             "--",
             "manage",
             "set-api-client-quota",
@@ -309,10 +309,10 @@ impl Fixture {
         ]))?;
         self.probe("consume-two")?;
         self.probe("start-traffic")?;
-        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/hirune-api"]))?;
+        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/axolotl-api"]))?;
         let deadline = Instant::now() + Duration::from_secs(180);
         loop {
-            let deployment = self.json(&["get", "deployment", "hirune-api"])?;
+            let deployment = self.json(&["get", "deployment", "axolotl-api"])?;
             ensure!(
                 deployment["status"]["availableReplicas"]
                     .as_u64()
@@ -340,7 +340,7 @@ impl Fixture {
         crate::run(&mut self.kubectl(&[
             "rollout",
             "status",
-            "deployment/hirune-api",
+            "deployment/axolotl-api",
             "--timeout=180s",
         ]))?;
         let replaced = self.api_pods()?;
@@ -365,7 +365,7 @@ impl Fixture {
         println!("{}", self.probe("after-rollout")?.trim());
         println!("{}", self.probe("files-retained")?.trim());
         self.probe("start-traffic")?;
-        let gateway = self.json(&["get", "deployment", "hirune-apisix"])?;
+        let gateway = self.json(&["get", "deployment", "axolotl-apisix"])?;
         let api_before_gateway = self.api_pods()?;
         let route = self
             .directory
@@ -375,7 +375,7 @@ impl Fixture {
             fs::read_to_string(&route)?.replace("#END", "# configuration rollout acceptance\n#END");
         fs::write(route, contents)?;
         self.deploy("auto")?;
-        let updated = self.json(&["get", "deployment", "hirune-apisix"])?;
+        let updated = self.json(&["get", "deployment", "axolotl-apisix"])?;
         ensure!(
             gateway["spec"]["template"] != updated["spec"]["template"],
             "gateway ConfigMap did not trigger a rollout"
@@ -439,14 +439,14 @@ impl Fixture {
         );
         crate::run(&mut self.other_target().kubectl(&[
             "exec",
-            "deployment/hirune-api",
+            "deployment/axolotl-api",
             "--",
             "python",
             "-c",
             r#"import socket
-for host, port in [('hirune-apisix.hirune-prod.svc.cluster.local', 9080),
-                   ('hirune-api.hirune-prod.svc.cluster.local', 3000),
-                   ('hirune-edge-valkey.hirune-prod.svc.cluster.local', 6379)]:
+for host, port in [('axolotl-apisix.axolotl-prod.svc.cluster.local', 9080),
+                   ('axolotl-api.axolotl-prod.svc.cluster.local', 3000),
+                   ('axolotl-edge-valkey.axolotl-prod.svc.cluster.local', 6379)]:
     address = socket.gethostbyname(host)
     try:
         connection = socket.create_connection((address, port), timeout=3)
@@ -525,7 +525,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         ensure!(
             self.read(&[
                 "exec",
-                "deployment/hirune-edge-valkey",
+                "deployment/axolotl-edge-valkey",
                 "--",
                 "valkey-cli",
                 "GET",
@@ -535,17 +535,17 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             .is_empty(),
             "dev counter state leaked into prod"
         );
-        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/hirune-apisix"]))?;
+        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/axolotl-apisix"]))?;
         crate::run(&mut self.kubectl(&[
             "rollout",
             "status",
-            "deployment/hirune-apisix",
+            "deployment/axolotl-apisix",
             "--timeout=180s",
         ]))?;
         println!("{}", self.edge_probe("after-gateway-restart")?.trim());
         crate::run(&mut self.kubectl(&[
             "exec",
-            "deployment/hirune-edge-valkey",
+            "deployment/axolotl-edge-valkey",
             "--",
             "valkey-cli",
             "CLIENT",
@@ -554,17 +554,17 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             "ALL",
         ]))?;
         println!("{}", self.edge_probe("outage")?.trim());
-        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/hirune-edge-valkey"]))?;
+        crate::run(&mut self.kubectl(&["rollout", "restart", "deployment/axolotl-edge-valkey"]))?;
         crate::run(&mut self.kubectl(&[
             "rollout",
             "status",
-            "deployment/hirune-edge-valkey",
+            "deployment/axolotl-edge-valkey",
             "--timeout=180s",
         ]))?;
         ensure!(
             self.read(&[
                 "exec",
-                "deployment/hirune-edge-valkey",
+                "deployment/axolotl-edge-valkey",
                 "--",
                 "valkey-cli",
                 "DBSIZE"
@@ -580,20 +580,20 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
     fn other_target(&self) -> Target {
         Target {
             context: format!("k3d-{}", self.cluster),
-            namespace: "hirune-dev".into(),
+            namespace: "axolotl-dev".into(),
             kubeconfig: Some(self.directory.path().join("kubeconfig")),
         }
     }
 
     fn other_environment_state(&self) -> Result<Value> {
         let target = self.other_target();
-        let deployment = target.json(&["get", "deployment", "hirune-api"])?;
+        let deployment = target.json(&["get", "deployment", "axolotl-api"])?;
         let pods = target.json(&["get", "pods"])?;
-        let counter = target.json(&["get", "deployment", "hirune-edge-valkey"])?;
+        let counter = target.json(&["get", "deployment", "axolotl-edge-valkey"])?;
         let marker = target
             .kubectl(&[
                 "exec",
-                "deployment/hirune-edge-valkey",
+                "deployment/axolotl-edge-valkey",
                 "--",
                 "valkey-cli",
                 "GET",
@@ -613,7 +613,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         let target = self.other_target();
         crate::kubernetes::apply(
             &target,
-            vec![json!({"apiVersion":"v1","kind":"Namespace","metadata":{"name":"hirune-dev"}})],
+            vec![json!({"apiVersion":"v1","kind":"Namespace","metadata":{"name":"axolotl-dev"}})],
         )?;
         copy_directory(
             Path::new(".envs/.example/dev/k3s"),
@@ -626,13 +626,13 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
                 .into_iter()
                 .filter(|r| {
                     let name = r["metadata"]["name"].as_str().unwrap_or_default();
-                    (r["kind"] == "ConfigMap" && name.starts_with("hirune-edge-valkey-"))
+                    (r["kind"] == "ConfigMap" && name.starts_with("axolotl-edge-valkey-"))
                         || (matches!(r["kind"].as_str(), Some("Deployment" | "Service"))
-                            && name == "hirune-edge-valkey")
+                            && name == "axolotl-edge-valkey")
                         || (r["kind"] == "NetworkPolicy"
                             && matches!(
                                 name,
-                                "hirune-private-ingress" | "hirune-gateway-to-edge-counter"
+                                "axolotl-private-ingress" | "axolotl-gateway-to-edge-counter"
                             ))
                 })
                 .collect(),
@@ -640,12 +640,12 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         crate::run(&mut target.kubectl(&[
             "rollout",
             "status",
-            "deployment/hirune-edge-valkey",
+            "deployment/axolotl-edge-valkey",
             "--timeout=180s",
         ]))?;
         crate::run(&mut target.kubectl(&[
             "exec",
-            "deployment/hirune-edge-valkey",
+            "deployment/axolotl-edge-valkey",
             "--",
             "valkey-cli",
             "SET",
@@ -655,16 +655,16 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         crate::kubernetes::apply(
             &target,
             vec![json!({"apiVersion":"apps/v1","kind":"Deployment",
-            "metadata":{"name":"hirune-api","namespace":"hirune-dev"},"spec":{"replicas":1,
-                "selector":{"matchLabels":{"app.kubernetes.io/part-of":"hirune-kit","app.kubernetes.io/component":"tunnel"}},
-                "template":{"metadata":{"labels":{"app.kubernetes.io/part-of":"hirune-kit","app.kubernetes.io/component":"tunnel"}},
+            "metadata":{"name":"axolotl-api","namespace":"axolotl-dev"},"spec":{"replicas":1,
+                "selector":{"matchLabels":{"app.kubernetes.io/part-of":"axolotl-kit","app.kubernetes.io/component":"tunnel"}},
+                "template":{"metadata":{"labels":{"app.kubernetes.io/part-of":"axolotl-kit","app.kubernetes.io/component":"tunnel"}},
                     "spec":{"automountServiceAccountToken":false,"containers":[{"name":"sentinel","image":"python:3.14-alpine",
                         "command":["python","-c","import time; time.sleep(3600)"]}]}}}})],
         )?;
         crate::run(&mut target.kubectl(&[
             "rollout",
             "status",
-            "deployment/hirune-api",
+            "deployment/axolotl-api",
             "--timeout=180s",
         ]))?;
         self.other_environment_state()
@@ -715,7 +715,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
     }
 
     fn check_unfinished_migration(&self) -> Result<()> {
-        self.apply(json!({"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"hirune-migration"},
+        self.apply(json!({"apiVersion":"batch/v1","kind":"Job","metadata":{"name":"axolotl-migration"},
             "spec":{"suspend":true,"template":{"spec":{"restartPolicy":"Never",
                 "containers":[{"name":"migration","image":"python:3.14-alpine","command":["true"]}]}}}}))?;
         let error = self
@@ -726,7 +726,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             error.to_string().contains("unfinished"),
             "wrong migration guard error"
         );
-        crate::run(&mut self.kubectl(&["delete", "job", "hirune-migration", "--wait=true"]))?;
+        crate::run(&mut self.kubectl(&["delete", "job", "axolotl-migration", "--wait=true"]))?;
         println!("An unfinished migration Job correctly blocked deployment.");
         Ok(())
     }
@@ -736,7 +736,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         let job = failing
             .resources
             .iter_mut()
-            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "hirune-migration")
+            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "axolotl-migration")
             .context("migration Job missing")?;
         job["spec"]["template"]["spec"]["containers"][0]["command"] =
             json!(["sh", "-c", "migration && exit 1"]);
@@ -744,10 +744,10 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             .err()
             .context("failed migration did not block deployment")?;
         ensure!(
-            error.to_string().contains("hirune-migration failed"),
+            error.to_string().contains("axolotl-migration failed"),
             "unexpected migration failure: {error}"
         );
-        let check = self.json(&["get", "job", "hirune-migration-check"])?;
+        let check = self.json(&["get", "job", "axolotl-migration-check"])?;
         ensure!(
             crate::kubernetes_jobs::pending_count(&failing.target, &check)? > 0,
             "fresh database must select maintenance automatically"
@@ -756,7 +756,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             self.api_pods()?.is_empty(),
             "applications started after a failed migration"
         );
-        let gateways = self.json(&["get", "deployment", "hirune-apisix"])?;
+        let gateways = self.json(&["get", "deployment", "axolotl-apisix"])?;
         ensure!(
             gateways["status"]["availableReplicas"] == 2,
             "gateways must stay ready while the API is absent"
@@ -768,7 +768,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
             "explicit rolling bypassed active maintenance"
         );
         self.deploy("auto")?;
-        let check = self.json(&["get", "job", "hirune-migration-check"])?;
+        let check = self.json(&["get", "job", "axolotl-migration-check"])?;
         ensure!(
             crate::kubernetes_jobs::pending_count(&failing.target, &check)? == 0,
             "retry must recover after the migration was already applied"
@@ -785,14 +785,14 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         let job = failing
             .resources
             .iter_mut()
-            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "hirune-migration-check")
+            .find(|r| r["kind"] == "Job" && r["metadata"]["name"] == "axolotl-migration-check")
             .context("migration check missing")?;
         job["spec"]["template"]["spec"]["containers"][0]["command"] = json!(["sh", "-c", "exit 1"]);
         let error = crate::kubernetes::deploy(&failing, crate::kubernetes::Mode::Auto)
             .err()
             .context("failed preflight did not block deployment")?;
         ensure!(
-            error.to_string().contains("hirune-migration-check failed"),
+            error.to_string().contains("axolotl-migration-check failed"),
             "unexpected preflight failure: {error}"
         );
         ensure!(
@@ -842,7 +842,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
         fs::write(
             &path,
             fs::read_to_string(&path)?
-                .replace("registry.example.com/your-project/hirune-kit", name)
+                .replace("registry.example.com/your-project/axolotl-kit", name)
                 .replace("newTag: 0.1.0", &format!("newTag: {tag}")),
         )?;
         // Each revision must span both fixture nodes while old Pods terminate.
@@ -923,7 +923,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
                 r["kind"] == "Secret"
                     && r["metadata"]["name"]
                         .as_str()
-                        .is_some_and(|name| name.starts_with("hirune-app-secrets-"))
+                        .is_some_and(|name| name.starts_with("axolotl-app-secrets-"))
             })
             .context("generated application Secret missing")?["metadata"]["name"]
             .clone();
@@ -965,7 +965,7 @@ print('Dev tunnel-labelled Pod cannot reach prod gateway, API, or Valkey.')"#,
                 "ingress":[{"from":[{"podSelector":{}}]}]}}));
         for (name, component) in [("trusted-probe", "tunnel"), ("denied-probe", "probe")] {
             resources.push(json!({"apiVersion":"v1","kind":"Pod","metadata":{"name":name,
-                "labels":{"app.kubernetes.io/part-of":"hirune-kit","app.kubernetes.io/component":component}},
+                "labels":{"app.kubernetes.io/part-of":"axolotl-kit","app.kubernetes.io/component":component}},
                 "spec":{"automountServiceAccountToken":false,"containers":[{"name":"probe","image":"python:3.14-alpine",
                     "command":["python","-c","import time; time.sleep(3600)"],
                     "env":[{"name":"K6_PROFILE","value":workflows::profile()?},

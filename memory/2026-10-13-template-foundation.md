@@ -59,7 +59,7 @@
   privileges are operator-provisioned and were not proven by this configuration check.
 - `actionlint .github/workflows/ci.yml`: passed. Dependabot YAML and configured
   directories were parsed/checked locally; no Dependabot update run is claimed.
-- The Linux release image built successfully as `hirune-kit:verification`, but its
+- The Linux release image built successfully as `axolotl-kit:verification`, but its
   build context preceded the final OIDC cooldown and worker error-propagation
   changes. The committed revision's container build remains a CI check; the local
   image is not a deployment artifact for this final revision.

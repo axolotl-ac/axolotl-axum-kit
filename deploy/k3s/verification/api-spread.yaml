@@ -7,5 +7,5 @@
       matchLabelKeys: [pod-template-hash]
       labelSelector:
         matchLabels:
-          app.kubernetes.io/part-of: hirune-kit
+          app.kubernetes.io/part-of: axolotl-kit
           app.kubernetes.io/component: api

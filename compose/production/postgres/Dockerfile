@@ -8,8 +8,8 @@ RUN --mount=type=secret,id=proxy_ca \
     fi; \
     apk add --no-cache 'pgbackrest>=2.60.1' python3 && rm -f /tmp/build-ca.pem
 COPY compose/data-services/pgbackrest.conf /etc/pgbackrest/pgbackrest.conf
-COPY compose/data-services/bootstrap.sh /docker-entrypoint-initdb.d/10-hirune-roles.sh
+COPY compose/data-services/bootstrap.sh /docker-entrypoint-initdb.d/10-axolotl-roles.sh
 COPY compose/data-services/backup_scheduler.py /usr/local/bin/backup_scheduler.py
-COPY compose/data-services/restore.sh /usr/local/bin/hirune-restore
-RUN chmod 755 /docker-entrypoint-initdb.d/10-hirune-roles.sh /usr/local/bin/hirune-restore \
+COPY compose/data-services/restore.sh /usr/local/bin/axolotl-restore
+RUN chmod 755 /docker-entrypoint-initdb.d/10-axolotl-roles.sh /usr/local/bin/axolotl-restore \
     && chmod 644 /etc/pgbackrest/pgbackrest.conf /usr/local/bin/backup_scheduler.py

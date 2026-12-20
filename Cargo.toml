@@ -1,5 +1,5 @@
 [package]
-name = "hirune-axum-kit"
+name = "axolotl-axum-kit"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

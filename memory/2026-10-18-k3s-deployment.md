@@ -73,7 +73,7 @@
   already passed there. This milestone does not replace those checks.
 - **Remote CI passed in full** for implementation commit
   `89ab22d62a4951245c6bf43e38882020fa0a66a6`:
-  [CI run 39093136076](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/39093136076).
+  [CI run 39093136076](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/39093136076).
   Both `verify` and `container` succeeded. This includes all existing regression
   suites, copied-template verification, and release-image production acceptance.
 - On the CI host, all required kernel modules loaded and the complete real-k3s

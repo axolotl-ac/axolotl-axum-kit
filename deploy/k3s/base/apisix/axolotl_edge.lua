@@ -84,14 +84,14 @@ local function error_response(status, code, message, headers)
 end
 
 -- A private context variable cannot be supplied through a request header.
-core.ctx.register_var("hirune_edge_client_ip", function(ctx)
-    return ctx.hirune_edge_client_ip
+core.ctx.register_var("axolotl_edge_client_ip", function(ctx)
+    return ctx.axolotl_edge_client_ip
 end)
 
 local _M = {}
 
 local function maintenance_active()
-    local file = io.open("/run/hirune-maintenance/state", "r")
+    local file = io.open("/run/axolotl-maintenance/state", "r")
     if not file then
         return true
     end
@@ -161,7 +161,7 @@ function _M.rewrite(_, ctx)
         core.response.set_header(response_headers)
         return core.response.exit(status, body)
     end
-    ctx.hirune_edge_client_ip = client
+    ctx.axolotl_edge_client_ip = client
 end
 
 function _M.transform(status, body, headers)

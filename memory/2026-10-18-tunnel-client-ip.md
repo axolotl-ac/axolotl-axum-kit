@@ -49,7 +49,7 @@
   headers, preservation of SSR headers, and malformed-header route rewriting.
 - Python fixture syntax and `git diff --check` passed. Astra reviewed the diff
   without actionable findings; that review did not execute tests.
-- `PRODUCTION_TEST_IMAGE=hirune-tunnel-production-check:local cargo xtask
+- `PRODUCTION_TEST_IMAGE=axolotl-tunnel-production-check:local cargo xtask
   test-production`: passed with the release image and Caddy. Verified HTTPS,
   STARTTLS, secure cookies, origin rejection, header replacement, restricted
   database grants, maintenance, PostgreSQL backup/restore, encrypted MFA state,

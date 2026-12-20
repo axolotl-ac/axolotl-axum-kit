@@ -1,6 +1,6 @@
 # Linux container platforms
 
-Hirune Axum Kit container builds support `linux/amd64` and `linux/arm64`.
+Axolotl Axum Kit container builds support `linux/amd64` and `linux/arm64`.
 The Rust compiler runs on the builder's native platform. ARM64 builds use
 `aarch64-unknown-linux-gnu` and the ARM64 GNU linker. They do not run an
 ARM64 Rust compiler under emulation.

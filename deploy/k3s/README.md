@@ -52,8 +52,8 @@ Services or ports for the gateway or API.
    external PostgreSQL. The [role contract](../README.md#database-roles-and-maintenance)
    defines the required permissions.
 4. Create a remotely managed Cloudflare Tunnel for each environment. For namespace
-   `hirune-prod`, route its public hostname to
-   `http://hirune-apisix.hirune-prod.svc.cluster.local:9080`. Set that Tunnel's
+   `axolotl-prod`, route its public hostname to
+   `http://axolotl-apisix.axolotl-prod.svc.cluster.local:9080`. Set that Tunnel's
    token in prod's `tunnel.env`. Dev uses its own hostname, namespace, and Tunnel.
    Both cloudflared replicas in one environment connect to the same Tunnel.
 5. Verify that Cloudflare supplies `CF-Connecting-IP` and cannot reach a separate
@@ -128,7 +128,7 @@ unfinished Job blocks another deployment, including pending or suspended Jobs.
 A failed migration blocks runtime rollout. Inspect it with the selected target:
 
 ```sh
-kubectl --context k3s-prod --namespace hirune-prod logs job/hirune-migration
+kubectl --context k3s-prod --namespace axolotl-prod logs job/axolotl-migration
 ```
 
 For a planned interruption, the helper enables APISIX maintenance, upgrades old
@@ -143,7 +143,7 @@ APISIX returns `503` with `error.code: maintenance`, `Retry-After: 30`, a genera
 request ID, `Cache-Control: no-store`, and credentialed CORS for allowed origins.
 Valid browser preflights return local `204` with the backend's allowed methods
 and headers. The subsequent application request receives the maintenance `503`.
-The stable `hirune-gateway-maintenance` ConfigMap is operator state. Ordinary
+The stable `axolotl-gateway-maintenance` ConfigMap is operator state. Ordinary
 manifest application does not reset it. Gateways read its projected directory
 dynamically; missing or invalid state keeps application admission closed.
 `/health/gateway` checks the gateway independently of API or database health, so
@@ -178,7 +178,7 @@ just up prod drain
 
 APISIX, Tunnel connectors, and Valkey keep running during application drain.
 HPAs remain installed. The helper records each autoscaled Deployment's positive
-replica count in its `hirune.axum-kit/resume-replicas` annotation before stopping
+replica count in its `axolotl.axum-kit/resume-replicas` annotation before stopping
 it. With `minReplicas > 0`, Kubernetes deactivates HPA adjustment when the target
 replica count is zero. The helper verifies `ScalingActive=False` with reason
 `ScalingDisabled` before migration. After migration success, it restores a
@@ -271,7 +271,7 @@ On a Linux Docker host with API 1.48 or newer, install `k3d v5.9.0` and
 canonical release image, and reserve at least 20 GiB for native snapshots:
 
 ```sh
-K3S_TEST_IMAGE=hirune-kit:local just test-k3s
+K3S_TEST_IMAGE=axolotl-kit:local just test-k3s
 ```
 
 The Rust fixture creates and removes its own two-node k3d cluster. It uses a native

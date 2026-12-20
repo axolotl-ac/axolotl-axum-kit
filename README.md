@@ -1,4 +1,4 @@
-# Hirune Axum Kit
+# Axolotl Axum Kit
 
 A Rust source template for a maintainable Axum service. It uses SeaORM,
 PostgreSQL, Tokio, structured tracing, Cedar authorization, and MJML email.

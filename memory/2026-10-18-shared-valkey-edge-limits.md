@@ -71,7 +71,7 @@
   iptables synchronization. This is not a full local acceptance pass. Policies
   remain enabled. The remote run below completed policy enforcement and the
   final fixture-only timing/reconnection checks.
-- Remote [CI run 39101200034](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/39101200034)
+- Remote [CI run 39101200034](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/39101200034)
   passed `verify` and `container` for functional commit
   `2dccd6bcf1e8826267330d8c73799dd94ae33048`. Later changes are documentation only.
   It passed workspace checks, PostgreSQL/API/process/files/content suites,

@@ -8,7 +8,7 @@
 - Keep HPA identity and settings. Use Kubernetes native maintenance deactivation:
   desired replicas zero and a positive HPA minimum disable automatic adjustment.
 - Save positive target counts in each Deployment's
-  `hirune.axum-kit/resume-replicas` annotation before stopping. Repeated down and
+  `axolotl.axum-kit/resume-replicas` annotation before stopping. Repeated down and
   failed-migration retries retain that count. Verify HPA `ScalingActive=False`
   with reason `ScalingDisabled` before migration.
 - Restore positive counts within current HPA bounds after migration success.

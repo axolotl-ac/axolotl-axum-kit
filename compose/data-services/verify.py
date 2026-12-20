@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 
 SOURCE = pathlib.Path(__file__).resolve().parents[2]
-PROJECT = "hirune-data-test-" + secrets.token_hex(6)
+PROJECT = "axolotl-data-test-" + secrets.token_hex(6)
 
 
 def redact_output(value, environment):
@@ -69,7 +69,7 @@ def verify(root):
     shutil.copytree(root / ".envs/.example/prod/data-services", profile)
     pg_port, meili_port = free_port(), free_port()
     passwords = {name: secrets.token_urlsafe(32) for name in ["POSTGRES_PASSWORD", "SCHEMA_OWNER_PASSWORD", "RUNTIME_PASSWORD", "MAINTENANCE_PASSWORD"]}
-    database = "hirune_fixture"
+    database = "axolotl_fixture"
     data_volume = PROJECT + "-postgres"
     postgres_image = os.environ.get("DATA_TEST_POSTGRES_IMAGE")
     build_postgres = not postgres_image
@@ -264,6 +264,6 @@ def verify(root):
 
 if __name__ == "__main__":
     scheduling()
-    with tempfile.TemporaryDirectory(prefix="hirune-data-") as directory:
+    with tempfile.TemporaryDirectory(prefix="axolotl-data-") as directory:
         verify(pathlib.Path(directory))
     print("Data-service acceptance passed with an encrypted local fixture repository. Real S3/R2 was not contacted.")

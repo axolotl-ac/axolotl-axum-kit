@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-fixture_directory="$HIRUNE_GATEWAY_FIXTURE_DIRECTORY"
+fixture_directory="$AXOLOTL_GATEWAY_FIXTURE_DIRECTORY"
 while [ "$1" != get ] && [ "$1" != exec ] && [ "$1" != patch ]; do shift; done
 case "$1 $2" in
   'get pods')

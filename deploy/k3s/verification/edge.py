@@ -56,7 +56,7 @@ def check():
     for index in range(LIMIT):
         status, _, body = request(index, BLOCKED_IP, headers=[
             ("X-RL-Client-IP", f"192.0.2.{index}"),
-            ("Hirune-Edge-Client-IP", f"192.0.2.{index}"),
+            ("Axolotl-Edge-Client-IP", f"192.0.2.{index}"),
         ])
         assert status == 401, (status, body)
     headers = edge_error(request(1, BLOCKED_IP, headers=[("Origin", ORIGIN), ("X-Request-ID", "caller-chosen")]))

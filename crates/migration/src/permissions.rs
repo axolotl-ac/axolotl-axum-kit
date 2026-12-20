@@ -13,7 +13,7 @@ pub async fn configure(database: &DatabaseConnection) -> anyhow::Result<()> {
     let transaction = database.begin().await?;
     // PostgreSQL role and GRANT administration has no SeaORM/SeaQuery equivalent.
     transaction.execute_raw(Statement::from_sql_and_values(DbBackend::Postgres,
-        "SELECT set_config('hirune.runtime_role', $1, true), set_config('hirune.maintenance_role', $2, true)",
+        "SELECT set_config('axolotl.runtime_role', $1, true), set_config('axolotl.maintenance_role', $2, true)",
         [runtime.into(), maintenance.into()])).await?;
     transaction
         .execute_unprepared(include_str!("runtime_grants.sql"))

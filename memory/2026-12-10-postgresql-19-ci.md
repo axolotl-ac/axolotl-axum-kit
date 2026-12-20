@@ -29,5 +29,5 @@
 
 ## Remaining work
 
-- The [PR #76 checks](https://github.com/HiruneWorks/hirune-axum-kit/pull/76/checks)
+- The [PR #76 checks](https://github.com/axolotl-ac/axolotl-axum-kit/pull/76/checks)
   track hosted release-image and native ARM64 acceptance.

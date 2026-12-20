@@ -60,7 +60,7 @@
 - Deployment just recipes use a POSIX shell on all platforms to preserve argument
   boundaries. Windows operators can use Git's `sh` or the Rust CLI directly.
 
-- Remote [CI run 39096785480](https://github.com/HiruneWorks/hirune-axum-kit/actions/runs/39096785480)
+- Remote [CI run 39096785480](https://github.com/axolotl-ac/axolotl-axum-kit/actions/runs/39096785480)
   passed both `verify` and `container` for functional commit
   `64ffecc355a946ae86412209b49d84d1cdc98f00`. Later changes are documentation only.
   Verification included workspace checks/tests, PostgreSQL/API/process/files/content

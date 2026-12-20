@@ -61,7 +61,7 @@ services:
     <<: *database
     profiles: [recovery]
     env_file: ["../../.envs/.${DEPLOY_ENV}/data-services/pgbackrest.env"]
-    entrypoint: [/usr/local/bin/hirune-restore]
+    entrypoint: [/usr/local/bin/axolotl-restore]
     volumes: [recovery_data:/var/lib/postgresql]
   recovery-check:
     <<: *database
@@ -77,5 +77,5 @@ volumes:
     name: ${POSTGRES_DATA_VOLUME:?Set POSTGRES_DATA_VOLUME}
   postgres_socket: {}
   recovery_data:
-    name: ${DATA_RESTORE_VOLUME:-hirune-unused-recovery-volume}
+    name: ${DATA_RESTORE_VOLUME:-axolotl-unused-recovery-volume}
     external: true

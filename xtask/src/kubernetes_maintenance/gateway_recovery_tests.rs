@@ -3,10 +3,10 @@ use std::{fs, os::unix::fs::PermissionsExt, process::Command};
 
 #[test]
 fn maintenance_waits_for_all_gateways_without_exposing_error_pages() {
-    if std::env::var_os("HIRUNE_GATEWAY_RECOVERY_CHILD").is_some() {
+    if std::env::var_os("AXOLOTL_GATEWAY_RECOVERY_CHILD").is_some() {
         let target = Target {
             context: "fixture".into(),
-            namespace: "hirune-fixture".into(),
+            namespace: "axolotl-fixture".into(),
             kubeconfig: None,
         };
         super::set(&target, false).unwrap();
@@ -27,8 +27,8 @@ fn maintenance_waits_for_all_gateways_without_exposing_error_pages() {
     let output = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", &test_name, "--nocapture"])
         .env("PATH", directory)
-        .env("HIRUNE_GATEWAY_RECOVERY_CHILD", "1")
-        .env("HIRUNE_GATEWAY_FIXTURE_DIRECTORY", directory)
+        .env("AXOLOTL_GATEWAY_RECOVERY_CHILD", "1")
+        .env("AXOLOTL_GATEWAY_FIXTURE_DIRECTORY", directory)
         .output()
         .unwrap();
     assert!(

@@ -189,7 +189,7 @@ pub fn verify() -> Result<()> {
     let original_prod_data = fs::read_to_string(&prod_data_path)?;
     fs::write(
         &prod_data_path,
-        original_prod_data.replace("hirune-prod-postgres", "hirune-dev-postgres"),
+        original_prod_data.replace("axolotl-prod-postgres", "axolotl-dev-postgres"),
     )?;
     ensure!(
         DataServicesDeployment::load(root, Environment::Prod, DataService::Postgres).is_err(),
@@ -203,12 +203,12 @@ pub fn verify() -> Result<()> {
             "wrong environment context"
         );
         ensure!(
-            deployment.target.namespace == format!("hirune-{name}"),
+            deployment.target.namespace == format!("axolotl-{name}"),
             "wrong environment namespace"
         );
         verify_roles(deployment)?;
         let gateway =
-            &resource(deployment, "hirune-apisix")["spec"]["template"]["spec"]["containers"][0];
+            &resource(deployment, "axolotl-apisix")["spec"]["template"]["spec"]["containers"][0];
         ensure!(
             gateway["envFrom"].is_null(),
             "gateway received the full application Secret"
@@ -218,10 +218,10 @@ pub fn verify() -> Result<()> {
             "gateway readiness must survive application maintenance"
         );
         ensure!(
-            resource(deployment, "hirune-gateway-maintenance")["data"]["state"] == "on\n",
+            resource(deployment, "axolotl-gateway-maintenance")["data"]["state"] == "on\n",
             "new maintenance state must start closed"
         );
-        let preflight = &resource(deployment, "hirune-migration-check")["spec"]["template"]["spec"]
+        let preflight = &resource(deployment, "axolotl-migration-check")["spec"]["template"]["spec"]
             ["containers"][0];
         ensure!(
             preflight["command"] == serde_json::json!(["migration", "--check-pending"]),
@@ -229,7 +229,7 @@ pub fn verify() -> Result<()> {
         );
         ensure!(
             preflight["image"]
-                == resource(deployment, "hirune-migration")["spec"]["template"]["spec"]["containers"]
+                == resource(deployment, "axolotl-migration")["spec"]["template"]["spec"]["containers"]
                     [0]["image"],
             "preflight and migration must use the same image"
         );
@@ -244,10 +244,10 @@ pub fn verify() -> Result<()> {
             "gateway received unrelated application credentials"
         );
         ensure!(
-            resource(deployment, "hirune-api")["spec"]["replicas"] == 2,
+            resource(deployment, "axolotl-api")["spec"]["replicas"] == 2,
             "two API replicas required"
         );
-        let api_pod = &resource(deployment, "hirune-api")["spec"]["template"]["spec"];
+        let api_pod = &resource(deployment, "axolotl-api")["spec"]["template"]["spec"];
         ensure!(
             api_pod["containers"][0]["lifecycle"]["preStop"]["exec"]["command"]
                 == serde_json::json!(["sh", "-c", "sleep 5"]),
@@ -279,7 +279,7 @@ pub fn verify() -> Result<()> {
                 "ingress peers must stay within the selected namespace"
             );
         }
-        let secrets = generated_secret(deployment, "hirune-app-secrets-");
+        let secrets = generated_secret(deployment, "axolotl-app-secrets-");
         let keys = base64::engine::general_purpose::STANDARD.decode(
             secrets["data"]["SECRET_KEYS"]
                 .as_str()
@@ -292,7 +292,7 @@ pub fn verify() -> Result<()> {
     let counter = invalid
         .resources
         .iter_mut()
-        .find(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "hirune-edge-valkey")
+        .find(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "axolotl-edge-valkey")
         .context("counter missing")?;
     counter["spec"]["replicas"] = 2.into();
     ensure!(
@@ -308,14 +308,14 @@ pub fn verify() -> Result<()> {
     fs::write(&settings, "EDGE_RATE_LIMIT_REQUESTS=120000\n")?;
     let changed = Deployment::load(root, Environment::Prod)?;
     ensure!(
-        resource(&prod, "hirune-apisix")["spec"]["template"]
-            != resource(&changed, "hirune-apisix")["spec"]["template"],
+        resource(&prod, "axolotl-apisix")["spec"]["template"]
+            != resource(&changed, "axolotl-apisix")["spec"]["template"],
         "edge limit did not replace gateways"
     );
     for name in crate::kubernetes::APPLICATIONS
         .iter()
         .copied()
-        .chain(["hirune-edge-valkey", "hirune-cloudflared"])
+        .chain(["axolotl-edge-valkey", "axolotl-cloudflared"])
     {
         ensure!(
             resource(&prod, name) == resource(&changed, name),
@@ -337,8 +337,8 @@ pub fn verify() -> Result<()> {
         );
     }
     ensure!(
-        resource(&prod, "hirune-cloudflared")["spec"]["template"]
-            == resource(&changed, "hirune-cloudflared")["spec"]["template"],
+        resource(&prod, "axolotl-cloudflared")["spec"]["template"]
+            == resource(&changed, "axolotl-cloudflared")["spec"]["template"],
         "application Secret changes must not replace tunnel Pods"
     );
     ensure!(
@@ -359,12 +359,12 @@ pub fn verify() -> Result<()> {
         );
     }
     ensure!(
-        resource(&before_owner_change, "hirune-migration")
-            != resource(&changed, "hirune-migration"),
+        resource(&before_owner_change, "axolotl-migration")
+            != resource(&changed, "axolotl-migration"),
         "migration Job must use the new owner Secret"
     );
     let production_spread =
-        &resource(&changed, "hirune-api")["spec"]["template"]["spec"]["topologySpreadConstraints"];
+        &resource(&changed, "axolotl-api")["spec"]["template"]["spec"]["topologySpreadConstraints"];
     ensure!(
         production_spread[0]["whenUnsatisfiable"] == "ScheduleAnyway",
         "production API spreading must remain preferred"
@@ -372,7 +372,7 @@ pub fn verify() -> Result<()> {
     crate::kubernetes_test::configure_api_spread(&root.join(".envs/.prod/k3s"))?;
     let fixture = Deployment::load(root, Environment::Prod)?;
     let fixture_spread =
-        &resource(&fixture, "hirune-api")["spec"]["template"]["spec"]["topologySpreadConstraints"];
+        &resource(&fixture, "axolotl-api")["spec"]["template"]["spec"]["topologySpreadConstraints"];
     ensure!(
         fixture_spread
             .as_array()
@@ -385,7 +385,7 @@ pub fn verify() -> Result<()> {
     );
     fs::write(
         root.join(".envs/.prod/k3s/target.env"),
-        "KUBE_CONTEXT=k3s-prod\nKUBE_NAMESPACE=hirune-dev\n",
+        "KUBE_CONTEXT=k3s-prod\nKUBE_NAMESPACE=axolotl-dev\n",
     )?;
     ensure!(
         Deployment::load(root, Environment::Prod).is_err(),
@@ -436,9 +436,9 @@ fn generated_secret<'a>(deployment: &'a Deployment, prefix: &str) -> &'a Value {
 }
 
 fn verify_roles(deployment: &Deployment) -> Result<()> {
-    let runtime = generated_secret(deployment, "hirune-runtime-database-");
-    let maintenance = generated_secret(deployment, "hirune-maintenance-database-");
-    let owner = generated_secret(deployment, "hirune-migration-database-");
+    let runtime = generated_secret(deployment, "axolotl-runtime-database-");
+    let maintenance = generated_secret(deployment, "axolotl-maintenance-database-");
+    let owner = generated_secret(deployment, "axolotl-migration-database-");
     for (secret, key, role) in [
         (runtime, "DATABASE_URL", "runtime:"),
         (maintenance, "DATABASE_URL", "maintenance:"),
@@ -467,11 +467,11 @@ fn verify_roles(deployment: &Deployment) -> Result<()> {
         );
     }
     for (name, database) in [
-        ("hirune-api", runtime),
-        ("hirune-worker", runtime),
-        ("hirune-maintenance", maintenance),
-        ("hirune-migration", owner),
-        ("hirune-migration-check", owner),
+        ("axolotl-api", runtime),
+        ("axolotl-worker", runtime),
+        ("axolotl-maintenance", maintenance),
+        ("axolotl-migration", owner),
+        ("axolotl-migration-check", owner),
     ] {
         let workload = resource(deployment, name);
         let container = &workload["spec"]["template"]["spec"]["containers"][0];
@@ -484,9 +484,9 @@ fn verify_roles(deployment: &Deployment) -> Result<()> {
             reference == &database["metadata"]["name"],
             "incorrect database Secret reference"
         );
-        if !matches!(name, "hirune-migration" | "hirune-migration-check") {
+        if !matches!(name, "axolotl-migration" | "axolotl-migration-check") {
             ensure!(
-                !container.to_string().contains("hirune-migration-database"),
+                !container.to_string().contains("axolotl-migration-database"),
                 "runtime received owner credentials"
             );
         }

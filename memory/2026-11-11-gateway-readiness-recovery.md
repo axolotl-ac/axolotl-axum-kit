@@ -2,7 +2,7 @@
 
 ## Changes
 
-- Issue [#47](https://github.com/HiruneWorks/hirune-axum-kit/issues/47) tracks the
+- Issue [#47](https://github.com/axolotl-ac/axolotl-axum-kit/issues/47) tracks the
   shared gateway recovery defect exposed by downstream V7's Kubernetes CI.
 - Readiness probes now inspect HTTP status without parsing transient HTML gateway
   error bodies as JSON. Gateway health and maintenance-error probes still validate

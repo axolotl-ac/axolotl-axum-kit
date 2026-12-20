@@ -143,9 +143,9 @@ impl Deployment {
             }
         }
         for (kind, name) in [
-            ("Job", "hirune-migration"),
-            ("Job", "hirune-migration-check"),
-            ("ConfigMap", "hirune-gateway-maintenance"),
+            ("Job", "axolotl-migration"),
+            ("Job", "axolotl-migration-check"),
+            ("ConfigMap", "axolotl-gateway-maintenance"),
         ]
         .into_iter()
         .chain(
@@ -165,7 +165,7 @@ impl Deployment {
         let counter = self
             .resources
             .iter()
-            .find(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "hirune-edge-valkey")
+            .find(|r| r["kind"] == "Deployment" && r["metadata"]["name"] == "axolotl-edge-valkey")
             .context("edge counter Deployment missing")?;
         ensure!(
             counter["spec"]["replicas"] == 1 && counter["spec"]["strategy"]["type"] == "Recreate",
@@ -176,7 +176,7 @@ impl Deployment {
                 .resources
                 .iter()
                 .any(|r| r["kind"] == "HorizontalPodAutoscaler"
-                    && r["spec"]["scaleTargetRef"]["name"] == "hirune-edge-valkey"),
+                    && r["spec"]["scaleTargetRef"]["name"] == "axolotl-edge-valkey"),
             "independent Valkey replicas cannot share one counter Service"
         );
         let settings = self
@@ -186,7 +186,7 @@ impl Deployment {
                 r["kind"] == "ConfigMap"
                     && r["metadata"]["name"]
                         .as_str()
-                        .is_some_and(|name| name.starts_with("hirune-edge-settings-"))
+                        .is_some_and(|name| name.starts_with("axolotl-edge-settings-"))
             })
             .context("gateway settings missing")?;
         ensure!(

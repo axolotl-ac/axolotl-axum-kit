@@ -124,7 +124,7 @@ impl Settings {
         let encoded_keys = serde_json::from_str(&required("SECRET_KEYS")?)
             .map_err(|_| anyhow::anyhow!("invalid SECRET_KEYS JSON map"))?;
         let identity = IdentitySettings {
-            application_name: get("APP_NAME", "Hirune Axum Kit"),
+            application_name: get("APP_NAME", "Axolotl Axum Kit"),
             public_url,
             secret_keys: SecretKeys::new(required("ACTIVE_SECRET_KEY")?, encoded_keys)?,
             rate_limit_key: SecretString::new(required("RATE_LIMIT_KEY")?),
@@ -191,7 +191,7 @@ impl Settings {
                 .get("SMTP_PASSWORD")
                 .filter(|value| !value.is_empty())
                 .cloned(),
-            sender: get("MAIL_FROM", "Hirune <noreply@example.test>"),
+            sender: get("MAIL_FROM", "Axolotl <noreply@example.test>"),
         };
         ensure!(
             !production || smtp.starttls,
