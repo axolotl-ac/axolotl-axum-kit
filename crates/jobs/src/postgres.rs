@@ -272,23 +272,41 @@ impl PostgresQueue {
         }
     }
 
+    async fn lock_claim(&self, claim: &Claim) -> Result<DatabaseTransaction, JobError> {
+        let transaction = self.database.begin().await?;
+        // PostgreSQL can evaluate an UPDATE predicate before waiting for the row.
+        // Lock the attempt first so the subsequent write checks a fresh clock.
+        job::Entity::find()
+            .select_only()
+            .column(job::Column::Id)
+            .filter(running_claim(claim))
+            .lock(LockType::NoKeyUpdate)
+            .into_tuple::<Uuid>()
+            .one(&transaction)
+            .await?
+            .ok_or(JobError::LeaseLost)?;
+        Ok(transaction)
+    }
+
     pub async fn heartbeat(&self, claim: &Claim, lease_seconds: i32) -> Result<(), JobError> {
         if lease_seconds < 1 {
             return Err(JobError::Invalid);
         }
+        let transaction = self.lock_claim(claim).await?;
         let lease_until = std::cmp::min(
-            database_time(&self.database).await? + Duration::seconds(i64::from(lease_seconds)),
+            database_time(&transaction).await? + Duration::seconds(i64::from(lease_seconds)),
             claim.deadline_at,
         );
         let updated = job::Entity::update_many()
             .col_expr(job::Column::LeaseUntil, Expr::value(lease_until))
             .filter(valid_claim(claim))
             .filter(Expr::col(job::Column::DeadlineAt).gt(Func::cust("clock_timestamp")))
-            .exec(&self.database)
+            .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
             return Err(JobError::LeaseLost);
         }
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -310,7 +328,7 @@ impl PostgresQueue {
         if error_code.is_some_and(|code| code.len() > 100) {
             return Err(JobError::Invalid);
         }
-        let transaction = self.database.begin().await?;
+        let transaction = self.lock_claim(claim).await?;
         let database_now = database_time(&transaction).await?;
         let finished_at = (next_state != JobState::Pending).then_some(database_now);
         let updated = job::Entity::update_many()
@@ -354,7 +372,8 @@ impl PostgresQueue {
         if !(1..=86400).contains(&seconds) {
             return Err(JobError::Invalid);
         }
-        let now = database_time(&self.database).await?;
+        let transaction = self.lock_claim(claim).await?;
+        let now = database_time(&transaction).await?;
         let updated = job::Entity::update_many()
             .col_expr(
                 job::Column::AvailableAt,
@@ -364,11 +383,12 @@ impl PostgresQueue {
                     .into(),
             )
             .filter(valid_claim(claim))
-            .exec(&self.database)
+            .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
             return Err(JobError::LeaseLost);
         }
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -436,12 +456,15 @@ impl PostgresQueue {
     }
 }
 
-fn valid_claim(claim: &Claim) -> Condition {
+fn running_claim(claim: &Claim) -> Condition {
     Condition::all()
         .add(job::Column::Id.eq(claim.id))
         .add(job::Column::ClaimToken.eq(claim.claim_token))
         .add(job::Column::State.eq(JobState::Running))
-        .add(Expr::col(job::Column::LeaseUntil).gt(Func::cust("clock_timestamp")))
+}
+
+fn valid_claim(claim: &Claim) -> Condition {
+    running_claim(claim).add(Expr::col(job::Column::LeaseUntil).gt(Func::cust("clock_timestamp")))
 }
 
 fn retry_delay_seconds(attempt: i32) -> i64 {

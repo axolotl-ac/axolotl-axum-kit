@@ -11,6 +11,12 @@ the current token, running state, and a live lease. A stale worker cannot overwr
 a replacement's result. Database time governs lease authority. A corresponding
 Tokio monotonic deadline bounds the complete handler/heartbeat operation.
 
+Renewal, retry deferral, and completion lock the running attempt before they
+check lease time. A row lock wait can outlast a valid lease. Each operation
+rejects the expired attempt even if another worker has not claimed the job.
+The worker polls the handler while a renewal waits for a database connection.
+The initial claim covers the first third of the lease before renewal starts.
+
 Workers claim ready work immediately while execution slots are available and
 refill capacity as running jobs finish. `WORKER_POLL_MILLISECONDS` defaults to
 250 and delays another lookup only after no eligible job is found. It does not

@@ -131,17 +131,24 @@ pub async fn run_one<F: Future<Output = Result<(), HandlerFailure>>>(
     let span = tracing::info_span!("job", job_id=%claim.id, attempt_id=%claim.claim_token,
         attempt=claim.attempts, job_kind=%claim.kind, request_id=%claim.request_id);
     async {
-        let mut heartbeat =
-            tokio::time::interval(Duration::from_secs((settings.lease_seconds / 3) as u64));
-        heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-        // The monotonic execution deadline also limits a heartbeat that waits.
-        let execution = async {
-            tokio::pin!(handler);
+        // A handler can hold the last pool connection while the heartbeat waits.
+        // Poll both futures until the handler finishes or the lease is lost.
+        let renew = async {
+            let period = Duration::from_secs((settings.lease_seconds / 3) as u64);
+            let mut heartbeat =
+                tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+            heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             loop {
-                tokio::select! {
-                    result = &mut handler => break Ok::<_, JobError>(result),
-                    _ = heartbeat.tick() => queue.heartbeat(&claim, settings.lease_seconds).await?,
+                heartbeat.tick().await;
+                if let Err(error) = queue.heartbeat(&claim, settings.lease_seconds).await {
+                    break error;
                 }
+            }
+        };
+        let execution = async {
+            tokio::select! {
+                result = handler => Ok(result),
+                error = renew => Err(error),
             }
         };
         let result = tokio::time::timeout_at(claim.execution_deadline, execution).await;
