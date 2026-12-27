@@ -86,6 +86,7 @@ pub fn without_active_job(job_kind: &str, payload_key: &str, target: impl Column
         .select_only()
         .column(job::Column::Id)
         .filter(job::Column::Queue.eq(APPLICATION_QUEUE))
+        .filter(job::Column::FinishedAt.is_null())
         .filter(job::Column::Kind.eq(job_kind))
         .filter(job::Column::State.is_in([JobState::Pending, JobState::Running]))
         .filter(target.into_expr().cast_as("text").eq(payload_id))
@@ -166,8 +167,11 @@ impl PostgresQueue {
         }
         loop {
             let transaction = self.database.begin().await?;
+            // The jobs CHECK ties finished_at to terminal states. Match the partial
+            // index explicitly so PostgreSQL can read both branches in claim order.
             let candidate = job::Entity::find()
                 .filter(job::Column::Queue.eq(&self.queue))
+                .filter(job::Column::FinishedAt.is_null())
                 .filter(
                     Condition::any()
                         .add(

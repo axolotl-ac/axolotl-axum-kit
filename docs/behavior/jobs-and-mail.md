@@ -5,11 +5,16 @@ removes the domain change and job together. Job payloads are typed at the owning
 handler and bounded at 16 KiB. Authentication mail jobs carry only a delivery UUID.
 Do not put credentials or bodies in queue metadata or tracing fields.
 
-Workers claim ready rows with PostgreSQL row locks and SKIP LOCKED. Every attempt
-has a new UUIDv7 claim token and a history row. Heartbeat and completion require
-the current token, running state, and a live lease. A stale worker cannot overwrite
-a replacement's result. Database time governs lease authority. A corresponding
-Tokio monotonic deadline bounds the complete handler/heartbeat operation.
+Workers claim ready rows with PostgreSQL row locks and SKIP LOCKED. The
+`jobs_queue_unfinished` index orders unfinished rows by queue, availability
+time and UUID. The claim query uses `finished_at IS NULL` to match that index.
+It checks availability for pending work and lease expiry for running work.
+Both checks use database time. Locked rows do not block the next eligible job.
+
+Every attempt has a new UUIDv7 claim token and a history row. Heartbeat and
+completion require the current token, running state, and a live lease.
+A stale worker cannot overwrite a replacement's result. Database time governs
+lease authority. A Tokio monotonic deadline bounds the handler and heartbeat.
 
 Renewal, retry deferral, and completion skip expired claims before locking.
 Each write rechecks the lease after it acquires the lock. A lock wait can

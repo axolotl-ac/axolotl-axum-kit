@@ -777,6 +777,7 @@ dependencies = [
  "percent-encoding",
  "reqwest 0.13.5",
  "sea-orm",
+ "sea-orm-migration",
  "sentry",
  "serde",
  "serde_json",

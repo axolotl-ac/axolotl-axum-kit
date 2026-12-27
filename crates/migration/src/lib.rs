@@ -33,6 +33,7 @@ mod m20261015_000029_create_push_devices;
 mod m20261015_000030_create_push_deliveries;
 mod m20261018_000031_create_oauth_native_flows;
 mod m20261210_000032_create_mail_delivery_history;
+mod m20261227_000033_index_unfinished_jobs;
 
 pub struct Migrator;
 
@@ -111,6 +112,7 @@ impl MigratorTrait for Migrator {
             Box::new(m20261015_000030_create_push_deliveries::Migration),
             Box::new(m20261018_000031_create_oauth_native_flows::Migration),
             Box::new(m20261210_000032_create_mail_delivery_history::Migration),
+            Box::new(m20261227_000033_index_unfinished_jobs::Migration),
         ]
     }
 }

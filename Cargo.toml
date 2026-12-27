@@ -101,6 +101,7 @@ futures-util.workspace = true
 percent-encoding.workspace = true
 
 [dev-dependencies]
+sea-orm-migration.workspace = true
 sea-orm = { workspace = true, features = ["entity-registry"] }
 aws-sdk-s3.workspace = true
 sentry = { workspace = true, features = ["test"] }
