@@ -71,8 +71,9 @@ one admission record commit together. A committed admission remains charged if
 response delivery subsequently fails. Human management locks account,
 organization, client, then key. External organization reads take no subsequent
 organization lock. After admission, external post lists use one read-only
-`REPEATABLE READ` snapshot for posts and attachments. See [API access](behavior/api-access.md) before adding external
-writes, organization deletion/suspension, or new billing semantics.
+`REPEATABLE READ` snapshot for posts and attachments. See
+[API access](behavior/api-access.md) before adding external writes,
+organization deletion or suspension, or new billing semantics.
 
 Content mutations lock actor account, organization, post, then comment or sorted
 attachment files as needed. The caller's transaction includes post revisions,

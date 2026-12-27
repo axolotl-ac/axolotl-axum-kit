@@ -1,5 +1,7 @@
 # Milestones
 
+- [2026-12-27 — Job leases, API consistency and search repair](2026-12-27-leases-api-search.md) covers worker deadlines, the unfinished job index, consistent API reads, session renewal, search repair and service dependencies.
+
 - [2026-12-10 — Administrator mail delivery history](2026-12-10-mail-delivery-history.md) covers operator-only status lookup and job-backed retention.
 
 - [2026-12-10 — Independent Meilisearch lifecycle](2026-12-10-meilisearch-lifecycle.md): separate search operation and version selection with retained data volumes and backup isolation.

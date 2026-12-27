@@ -26,7 +26,7 @@ See the [GitHub configuration reference](https://docs.github.com/en/code-securit
 | `just manage initialize-integrations` | Explicitly create the configured private bucket and filename/post/profile indexes/settings; safe to repeat. |
 | `just manage repair-search` | Queue up to 100 current records per configured filename/post/profile index for reconciliation. |
 | `just fmt` | Format the workspace. |
-| `just check` | Formatting, architecture boundaries, local documentation links, Clippy with warnings denied, unit/doc tests, Turnstile verifier tests against a local fake server, OpenAPI drift. |
+| `just check` | Formatting, architecture boundaries, local documentation links, Clippy with warnings denied, unit/doc tests, Turnstile verifier tests against a local fake server, OpenAPI parameter locations, response contracts, and snapshot drift. |
 | `just test-db` | Real PostgreSQL identity, queue, and schema-consistency tests, including transaction/concurrency failures, immediate slot refill across 1/2/4 worker pools, empty-queue polling bounds, and entity/enum drift detection. |
 | `just test-job-load` | PostgreSQL queue load with 1/2/4 worker pools, transactional database effects, mixed bulk/notification work, retained history, and foreground database latency. Writes `target/job-load-report.json`. |
 | `just test-api` | Production-router API and local signed OIDC tests; external API scope, shared quota concurrency, window rollover, authority races, transaction rollback, and retention; Turnstile-protected identity routes against a local fake siteverify server. |
@@ -64,6 +64,9 @@ hosts are rejected. Process/load tests additionally require `TEST_SMTP_PORT` and
 File tests additionally require loopback `TEST_S3_ENDPOINT` and
 `TEST_MEILISEARCH_URL` using the local Compose credentials. `just test-files`
 starts these services automatically in its disposable Compose project.
+File and content fixtures share the `kit-files` bucket. Each object key includes
+a unique organization ID and file ID. This keeps repeated runs on a disposable
+server from allocating a new set of SeaweedFS volumes for each test.
 Direct storage clients recheck each generated URL against the configured loopback
 origin. They disable ambient proxies, redirects, and Referer generation. Localhost
 is pinned to loopback. Only disposable credentials and fixture bytes use this
@@ -115,7 +118,10 @@ file/post fixture checks access after rolling replacement and maintenance, then
 checks immediate API denial and worker removal of object bytes after deletion.
 Focused provider tests cover late uploads, reservation horizons, and quota release.
 The optional native diagnostic additionally inspects admission/job rows and
-advances fixture writer deadlines to verify cleanup completion.
+advances fixture writer deadlines to verify cleanup completion. On Linux,
+`just load-test-local` runs k6 with the script directory owner's UID and GID
+when the owner is a non-root user. The script mount stays read-only. This
+supports private checkouts without changing their permissions.
 
 `K6_PROFILE=extended` uses twenty users for two minutes. Set this and
 `K3S_TEST_IMAGE` before `just load-test` or `just test-k3s`. CI runs this fixture once;

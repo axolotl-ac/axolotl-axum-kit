@@ -9,9 +9,16 @@ Current suites: [identity](../tests/identity.rs), [API](../tests/api.rs),
 [OIDC](../tests/oidc.rs), [jobs](../tests/jobs.rs),
 [files/search](../tests/files.rs), [connected content](../tests/content.rs), and
 [process/SMTP/load](../tests/process.rs).
-Identity includes [privileged authentication and retention](../tests/identity/hardening.rs);
-jobs include [retention races](../tests/jobs/retention.rs) and
-[dispatch capacity and idle polling](../tests/jobs/dispatch.rs) across independent worker pools.
+Identity includes [privileged authentication and retention](../tests/identity/hardening.rs)
+and short idle renewal. Job tests cover [lease waits and connection pressure](../tests/jobs/leases.rs),
+[index migration and claim order](../tests/jobs/claim_index.rs),
+[retention races](../tests/jobs/retention.rs), and [dispatch and idle polling](../tests/jobs/dispatch.rs).
+The API suite checks [OpenAPI contracts](../tests/api/openapi.rs) and
+[CORS on early errors](../tests/api/cors.rs). Content tests exercise
+[concurrent post reads](../tests/content/files.rs), [membership locks](../tests/content/posts.rs),
+and [search repair with stalled workers](../tests/content/repair.rs).
+The [startup test](../tests/process/oidc.rs) runs the four application executables
+against an unavailable OIDC provider.
 Core policy, encryption, mail rendering,
 pagination, proxy trust, and Sentry controls also have workspace unit tests.
 
@@ -64,7 +71,7 @@ It also verifies failure detection with deliberate database changes.
 | `rbac.rs::membership_expiry_ends_the_grant` | Excluded: generic permission catalog and group administration. The baseline uses validated Cedar policies with explicit organization membership scope. |
 | `rbac.rs::unknown_permission_codename_is_rejected` | Excluded: generic permission catalog and group administration. The baseline uses validated Cedar policies with explicit organization membership scope. |
 | `rbac.rs::system_groups_are_immutable_via_the_generic_api` | Excluded: generic permission catalog and group administration. The baseline uses validated Cedar policies with explicit organization membership scope. |
-| `search.rs::user_search_indexes_new_signups` | Changed: profiles are explicit and discoverable only within shared organization membership. Profile saves and membership changes enqueue projections. |
+| `search.rs::user_search_indexes_new_signups` | Changed: profiles are explicit and discoverable only within shared organization membership. Profile saves and membership changes enqueue projections when profile search is enabled. |
 | `search.rs::profile_update_reindexes_user_search` | Replaced by stale-profile revision and membership-projection tests plus the two-API k6 workflow. |
 | `search.rs::account_deletion_removes_user_from_search` | Replaced by current active/verified account filtering during scoped search hydration; stale indexed rows cannot reveal suspended profiles. |
 | `smoke.rs::health_check_returns_no_content` | `storage_failure_is_not_treated_as_anonymous` and process readiness probes. |
