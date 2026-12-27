@@ -2,6 +2,7 @@ pub use super::oidc_native::NativeAuthorization;
 use super::{
     AuthenticatedSession, IdentityService, LoginOutcome,
     entities::oauth_flow,
+    lock_authenticated_account,
     oidc_provider::{DiscoveredClient, Provider},
     repository::{accounts, oauth, security, sessions},
     service::principal,
@@ -182,8 +183,7 @@ impl OidcService {
             .url();
         let transaction = self.identity.database.begin().await?;
         if let Some(actor) = actor {
-            self.identity
-                .lock_authenticated_account(&transaction, actor, true)
+            lock_authenticated_account(&transaction, actor, &self.identity.authorization, true)
                 .await?;
         }
         let flow_id = Uuid::now_v7();
@@ -325,8 +325,7 @@ impl OidcService {
                     .session_token_hash
                     .ok_or(ApplicationError::Unauthenticated)?,
             };
-            self.identity
-                .lock_authenticated_account(&transaction, &actor, true)
+            lock_authenticated_account(&transaction, &actor, &self.identity.authorization, true)
                 .await?;
             if let Some(existing) =
                 oauth::find_identity(&transaction, &provider.issuer, subject).await?
@@ -463,8 +462,7 @@ impl OidcService {
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<Vec<ExternalIdentitySummary>> {
         let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
+        lock_authenticated_account(&transaction, actor, &self.identity.authorization, false)
             .await?;
         let identities = oauth::list_identities(&transaction, actor.account_id()).await?;
         transaction.commit().await?;
@@ -484,10 +482,9 @@ impl OidcService {
         trace: TraceContext,
     ) -> ApplicationResult<()> {
         let transaction = self.identity.database.begin().await?;
-        let account = self
-            .identity
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.identity.authorization, true)
+                .await?;
         let identity = oauth::lock_identity(&transaction, identity_id)
             .await?
             .ok_or(ApplicationError::NotFound)?;

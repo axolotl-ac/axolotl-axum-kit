@@ -23,7 +23,6 @@ impl PostService {
         let page = crate::pagination::ChronologicalPageRequest::parse(limit, cursor, &scope)?;
         // A concurrent edit can replace all links between the post and attachment queries.
         let transaction = self
-            .identity
             .database
             .begin_with_config(
                 Some(IsolationLevel::RepeatableRead),
@@ -40,7 +39,7 @@ impl PostService {
             .all(&transaction)
             .await?;
         for row in &rows {
-            self.identity.authorization.require_external_post(
+            self.authorization.require_external_post(
                 grant.client_id(),
                 grant.organization_id(),
                 facts(row, grant.organization_owner_id()),

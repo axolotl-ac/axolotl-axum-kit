@@ -10,7 +10,7 @@ impl OrganizationService {
         organization_id: Uuid,
         account_id: Uuid,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.require_owner_in_transaction(&transaction, actor, organization_id, true)
             .await?;
         if repository::is_member(&transaction, organization_id, account_id).await? {
@@ -35,7 +35,7 @@ impl OrganizationService {
         organization_id: Uuid,
         account_id: Uuid,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .require_owner_in_transaction(&transaction, actor, organization_id, true)
             .await?;

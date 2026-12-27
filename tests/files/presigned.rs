@@ -182,7 +182,7 @@ async fn presigned_originals_use_authorized_urls_and_preserve_bytes() -> anyhow:
     let mut short_settings = settings.files.clone();
     short_settings.download_url_seconds = 1;
     let short_lived = application::files::FileService::new(
-        app.identity.clone(),
+        database.connection.clone(),
         app.organizations.clone(),
         short_settings,
     )?;

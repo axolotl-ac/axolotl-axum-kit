@@ -1,6 +1,7 @@
 use super::{
     NotificationPreferences, NotificationService, entities::notification_preference, repository,
 };
+use crate::identity::lock_authenticated_account;
 use crate::{ApplicationResult, identity::AuthenticatedSession};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, Set, TransactionTrait,
@@ -12,10 +13,8 @@ impl NotificationService {
         &self,
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<NotificationPreferences> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let result = repository::preferences(&transaction, actor.account_id()).await?;
         transaction.commit().await?;
         Ok(result)
@@ -26,10 +25,8 @@ impl NotificationService {
         actor: &AuthenticatedSession,
         preferences: NotificationPreferences,
     ) -> ApplicationResult<NotificationPreferences> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let current = notification_preference::Entity::find()
             .filter(notification_preference::Column::AccountId.eq(actor.account_id()))
             .one(&transaction)

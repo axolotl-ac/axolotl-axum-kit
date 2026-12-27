@@ -32,8 +32,12 @@ struct LoadAccount {
 
 async fn seed_accounts(database: &TestDatabase, count: usize) -> Result<Vec<LoadAccount>> {
     let identity = database.identity_service().await?;
-    let organizations = OrganizationService::new(identity.clone(), false);
-    let api_access = ApiAccessService::new(identity.clone(), organizations.clone());
+    let organizations = OrganizationService::new(
+        database.connection.clone(),
+        std::sync::Arc::new(application::authorization::Authorization::new()?),
+        false,
+    );
+    let api_access = ApiAccessService::new(database.connection.clone(), organizations.clone());
     let mut accounts = Vec::with_capacity(count);
     for index in 0..count {
         let (actor, credentials) = database.verified_account(&identity).await?;

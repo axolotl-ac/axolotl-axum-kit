@@ -7,10 +7,10 @@ use super::{
 };
 use crate::{
     ApplicationError, ApplicationResult,
-    authorization::Action,
+    authorization::{Action, Authorization},
     database::database_time,
     files::FileService,
-    identity::{AuthenticatedSession, IdentityService},
+    identity::AuthenticatedSession,
     notifications::NotificationService,
     organizations::OrganizationService,
     pagination::{ChronologicalPageRequest, ChronologicalPosition, Page},
@@ -20,16 +20,18 @@ use crate::{
 use jobs::TraceContext;
 use sea_orm::sea_query::LockType;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder,
-    QuerySelect, Set, TransactionTrait,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, EntityTrait, IntoActiveModel, QueryFilter,
+    QueryOrder, QuerySelect, Set, TransactionTrait,
 };
+use std::sync::Arc;
 use uuid::Uuid;
 
 pub const POST_SEARCH_JOB: &str = "posts.search";
 
 #[derive(Clone)]
 pub struct PostService {
-    pub(super) identity: IdentityService,
+    pub(super) database: DatabaseConnection,
+    pub(super) authorization: Arc<Authorization>,
     pub(super) organizations: OrganizationService,
     pub(super) search: Option<SearchIndex>,
     files: FileService,
@@ -38,14 +40,16 @@ pub struct PostService {
 
 impl PostService {
     pub fn new(
-        identity: IdentityService,
+        database: DatabaseConnection,
+        authorization: Arc<Authorization>,
         organizations: OrganizationService,
         files: FileService,
         notifications: NotificationService,
         search: Option<SearchSettings>,
     ) -> ApplicationResult<Self> {
         Ok(Self {
-            identity,
+            database,
+            authorization,
             organizations,
             files,
             notifications,
@@ -67,7 +71,7 @@ impl PostService {
                 "new posts require version zero",
             ));
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
@@ -85,7 +89,7 @@ impl PostService {
             updated_at: now,
             search_reconciled_at: None,
         };
-        self.identity.authorization.require_post(
+        self.authorization.require_post(
             actor.principal,
             Action::CreatePost,
             facts(&row, organization.owner_id),
@@ -94,16 +98,15 @@ impl PostService {
         self.replace_attachments(&transaction, &row, &input.attachment_ids)
             .await?;
         self.enqueue_search(&transaction, row.id, trace).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "post_created",
-                "post",
-                row.id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "post_created",
+            "post",
+            row.id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(PostSummary::from_model(row, input.attachment_ids))
     }
@@ -118,7 +121,7 @@ impl PostService {
         trace: TraceContext,
     ) -> ApplicationResult<PostSummary> {
         self.validate_input(&input)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
@@ -133,7 +136,7 @@ impl PostService {
         .filter(|row| row.state != PostState::Deleted)
         .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &current, organization.owner_id)?;
-        self.identity.authorization.require_post(
+        self.authorization.require_post(
             actor.principal,
             Action::EditPost,
             facts(&current, organization.owner_id),
@@ -155,16 +158,15 @@ impl PostService {
         self.replace_attachments(&transaction, &row, &input.attachment_ids)
             .await?;
         self.enqueue_search(&transaction, row.id, trace).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "post_updated",
-                "post",
-                row.id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "post_updated",
+            "post",
+            row.id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(PostSummary::from_model(row, input.attachment_ids))
     }
@@ -175,7 +177,7 @@ impl PostService {
         organization_id: Uuid,
         post_id: Uuid,
     ) -> ApplicationResult<PostSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
@@ -207,7 +209,7 @@ impl PostService {
             state.as_str()
         );
         let page = ChronologicalPageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
@@ -251,7 +253,7 @@ impl PostService {
         expected_version: i64,
         trace: TraceContext,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
@@ -266,7 +268,7 @@ impl PostService {
         .filter(|row| row.state != PostState::Deleted)
         .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
-        self.identity.authorization.require_post(
+        self.authorization.require_post(
             actor.principal,
             Action::DeletePost,
             facts(&row, organization.owner_id),
@@ -286,16 +288,15 @@ impl PostService {
         updated.updated_at = Set(database_time(&transaction).await?);
         updated.update(&transaction).await?;
         self.enqueue_search(&transaction, post_id, trace).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "post_deleted",
-                "post",
-                post_id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "post_deleted",
+            "post",
+            post_id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(())
     }
@@ -316,7 +317,7 @@ impl PostService {
         row: &post::Model,
         owner_id: Uuid,
     ) -> ApplicationResult<()> {
-        match self.identity.authorization.require_post(
+        match self.authorization.require_post(
             actor.principal,
             Action::ReadPost,
             facts(row, owner_id),

@@ -53,7 +53,7 @@ impl PostService {
                 SEARCH_WINDOW_LIMIT,
             )
             .await?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
@@ -132,7 +132,7 @@ impl PostService {
             return Ok(());
         };
         let Some(snapshot) = post::Entity::find_by_id(post_id)
-            .one(&self.identity.database)
+            .one(&self.database)
             .await?
         else {
             return search.delete(post_id).await;
@@ -142,7 +142,7 @@ impl PostService {
         } else {
             search.delete(post_id).await?;
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let Some(current) = post::Entity::find_by_id(post_id)
             .lock(LockType::NoKeyUpdate)
             .one(&transaction)
@@ -166,7 +166,7 @@ impl PostService {
         if self.search.is_none() {
             return Ok(0);
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let targets = crate::search::repair_targets::<post::Entity>(
             &transaction,
             POST_SEARCH_JOB,

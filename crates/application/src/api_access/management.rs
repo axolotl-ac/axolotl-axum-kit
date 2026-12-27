@@ -54,7 +54,7 @@ impl ApiAccessService {
     ) -> ApplicationResult<ApiClientSummary> {
         let name = validation::name(&name)?;
         validation::scopes(&scopes)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_owner_in_transaction(&transaction, actor, organization_id, true)
             .await?;
@@ -72,16 +72,15 @@ impl ApiAccessService {
         }
         .insert(&transaction)
         .await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "api_client_created",
-                "api_client",
-                client.id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "api_client_created",
+            "api_client",
+            client.id,
+            trace,
+        )
+        .await?;
         let result = client_summary(client, database_time(&transaction).await?)?;
         transaction.commit().await?;
         Ok(result)
@@ -96,7 +95,7 @@ impl ApiAccessService {
     ) -> ApplicationResult<Page<ApiClientSummary>> {
         let scope = format!("api-clients:{organization_id}");
         let page = PageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_owner_in_transaction(&transaction, actor, organization_id, false)
             .await?;
@@ -116,7 +115,7 @@ impl ApiAccessService {
         organization_id: Uuid,
         client_id: Uuid,
     ) -> ApplicationResult<ApiClientSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = self
             .require_owned_client(&transaction, actor, organization_id, client_id, false)
             .await?;
@@ -136,7 +135,7 @@ impl ApiAccessService {
     ) -> ApplicationResult<ApiClientSummary> {
         let name = validation::name(&name)?;
         validation::scopes(&scopes)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = self
             .require_owned_client(&transaction, actor, organization_id, client_id, true)
             .await?;
@@ -144,16 +143,15 @@ impl ApiAccessService {
         updated.name = Set(name);
         updated.scopes = Set(serde_json::json!(scopes));
         let client = updated.update(&transaction).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "api_client_updated",
-                "api_client",
-                client.id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "api_client_updated",
+            "api_client",
+            client.id,
+            trace,
+        )
+        .await?;
         let result = client_summary(client, database_time(&transaction).await?)?;
         transaction.commit().await?;
         Ok(result)
@@ -166,7 +164,7 @@ impl ApiAccessService {
         client_id: Uuid,
         trace: TraceContext,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = self
             .require_owned_client(&transaction, actor, organization_id, client_id, true)
             .await?;
@@ -174,16 +172,15 @@ impl ApiAccessService {
             let mut client = client.into_active_model();
             client.active = Set(false);
             client.update(&transaction).await?;
-            self.identity
-                .record_resource_security_event(
-                    &transaction,
-                    Some(actor.account_id()),
-                    "api_client_revoked",
-                    "api_client",
-                    client_id,
-                    trace,
-                )
-                .await?;
+            crate::identity::record_resource_security_event(
+                &transaction,
+                Some(actor.account_id()),
+                "api_client_revoked",
+                "api_client",
+                client_id,
+                trace,
+            )
+            .await?;
         }
         transaction.commit().await?;
         Ok(())
@@ -200,7 +197,7 @@ impl ApiAccessService {
     ) -> ApplicationResult<IssuedApiKey> {
         let name = validation::name(&name)?;
         validation::key_lifetime(expires_in_days)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = self
             .require_owned_client(&transaction, actor, organization_id, client_id, true)
             .await?;
@@ -223,16 +220,15 @@ impl ApiAccessService {
         }
         .insert(&transaction)
         .await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "api_key_issued",
-                "api_key",
-                key.id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "api_key_issued",
+            "api_key",
+            key.id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(IssuedApiKey {
             key: key.into(),
@@ -250,7 +246,7 @@ impl ApiAccessService {
     ) -> ApplicationResult<Page<ApiKeySummary>> {
         let scope = format!("api-keys:{client_id}");
         let page = PageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.require_owned_client(&transaction, actor, organization_id, client_id, false)
             .await?;
         let keys = repository::list_keys(&transaction, client_id, page)
@@ -270,7 +266,7 @@ impl ApiAccessService {
         key_id: Uuid,
         trace: TraceContext,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.require_owned_client(&transaction, actor, organization_id, client_id, true)
             .await?;
         let key = repository::lock_key(&transaction, key_id)
@@ -281,16 +277,15 @@ impl ApiAccessService {
             let mut key = key.into_active_model();
             key.revoked_at = Set(Some(database_time(&transaction).await?));
             key.update(&transaction).await?;
-            self.identity
-                .record_resource_security_event(
-                    &transaction,
-                    Some(actor.account_id()),
-                    "api_key_revoked",
-                    "api_key",
-                    key_id,
-                    trace,
-                )
-                .await?;
+            crate::identity::record_resource_security_event(
+                &transaction,
+                Some(actor.account_id()),
+                "api_key_revoked",
+                "api_key",
+                key_id,
+                trace,
+            )
+            .await?;
         }
         transaction.commit().await?;
         Ok(())
@@ -305,7 +300,7 @@ impl ApiAccessService {
         trace: TraceContext,
     ) -> ApplicationResult<()> {
         validation::quota(minute_limit, month_limit)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = repository::lock_client(&transaction, client_id)
             .await?
             .ok_or(ApplicationError::NotFound)?;
@@ -316,16 +311,15 @@ impl ApiAccessService {
         client.minute_limit = Set(minute_limit);
         client.month_limit = Set(month_limit);
         client.update(&transaction).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                None,
-                "api_client_quota_changed",
-                "api_client",
-                client_id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            None,
+            "api_client_quota_changed",
+            "api_client",
+            client_id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(())
     }

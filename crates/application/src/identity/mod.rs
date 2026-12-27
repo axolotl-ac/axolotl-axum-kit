@@ -26,8 +26,10 @@ mod sessions;
 pub mod types;
 pub mod validation;
 
+pub(crate) use audit::record_resource_security_event;
 pub use mfa::{MfaProof, TotpEnrollment};
 pub use service::IdentityService;
+pub(crate) use service::lock_authenticated_account;
 pub use types::{
     AccountSummary, AuthenticatedSession, LoginOutcome, SessionCredentials, SessionSummary,
 };

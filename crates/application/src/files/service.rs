@@ -6,13 +6,13 @@ use crate::{
     ApplicationError, ApplicationResult,
     database::database_time,
     files::FileState,
-    identity::{AuthenticatedSession, IdentityService},
+    identity::AuthenticatedSession,
     organizations::OrganizationService,
     pagination::{Page, PageRequest},
 };
 use chrono::Duration;
 use jobs::TraceContext;
-use sea_orm::{DatabaseTransaction, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
@@ -28,7 +28,7 @@ pub(super) struct FileJob {
 
 #[derive(Clone)]
 pub struct FileService {
-    pub(super) identity: IdentityService,
+    pub(super) database: DatabaseConnection,
     pub(super) organizations: OrganizationService,
     pub(super) storage: Option<FileStorage>,
     pub(super) search: Option<FileSearch>,
@@ -55,7 +55,7 @@ impl FileService {
         Ok(())
     }
     pub fn new(
-        identity: IdentityService,
+        database: DatabaseConnection,
         organizations: OrganizationService,
         settings: FileSettings,
     ) -> ApplicationResult<Self> {
@@ -63,7 +63,7 @@ impl FileService {
         Ok(Self {
             storage: settings.storage.as_ref().map(FileStorage::new),
             search: settings.search.clone().map(FileSearch::new).transpose()?,
-            identity,
+            database,
             organizations,
             settings: Arc::new(settings),
         })
@@ -92,7 +92,7 @@ impl FileService {
     ) -> ApplicationResult<FileSummary> {
         self.require_storage()?;
         validate_reservation(&input, &self.settings)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -142,7 +142,7 @@ impl FileService {
         trace: TraceContext,
     ) -> ApplicationResult<PresignedTransfer> {
         let storage = self.require_storage()?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -201,7 +201,7 @@ impl FileService {
                 )
                 .await?;
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -236,7 +236,7 @@ impl FileService {
         organization_id: Uuid,
         file_id: Uuid,
     ) -> ApplicationResult<FileSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -263,7 +263,7 @@ impl FileService {
     ) -> ApplicationResult<Page<FileSummary>> {
         let scope = format!("files:{organization_id}:{}", actor.account_id());
         let page = PageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -285,7 +285,7 @@ impl FileService {
         method: DownloadMethod,
     ) -> ApplicationResult<PresignedTransfer> {
         let storage = self.require_storage()?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -317,7 +317,7 @@ impl FileService {
         file_id: Uuid,
         trace: TraceContext,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
@@ -360,7 +360,7 @@ impl FileService {
             .get_organization(actor, organization_id)
             .await?;
         let candidates = search.candidates(organization_id, query).await?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;

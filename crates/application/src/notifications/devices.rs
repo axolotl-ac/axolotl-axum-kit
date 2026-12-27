@@ -1,6 +1,8 @@
 use super::{NotificationService, PushDeviceSummary, entities::push_device, validation};
 use crate::{
-    ApplicationError, ApplicationResult, database::database_time, identity::AuthenticatedSession,
+    ApplicationError, ApplicationResult,
+    database::database_time,
+    identity::{AuthenticatedSession, lock_authenticated_account},
     notifications::PushPlatform,
 };
 use sea_orm::{
@@ -21,10 +23,8 @@ impl NotificationService {
             return Err(ApplicationError::IntegrationUnavailable);
         }
         validation::device_token(token)?;
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let now = database_time(&transaction).await?;
         let token_hash = auth_core::token::hash_token(&format!("FCM registration v1:{token}"));
         let current = push_device::Entity::find()
@@ -59,8 +59,6 @@ impl NotificationService {
                         .ok_or(ApplicationError::Conflict)?
                 };
                 let encrypted = self
-                    .identity
-                    .settings
                     .secret_keys
                     .encrypt(&format!("fcm-device:{}", row.id), token.as_bytes())?;
                 let mut updated = row.into_active_model();
@@ -75,8 +73,6 @@ impl NotificationService {
             None => {
                 let id = Uuid::now_v7();
                 let encrypted = self
-                    .identity
-                    .settings
                     .secret_keys
                     .encrypt(&format!("fcm-device:{id}"), token.as_bytes())?;
                 push_device::ActiveModel {
@@ -102,10 +98,8 @@ impl NotificationService {
         &self,
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<Vec<PushDeviceSummary>> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let rows = push_device::Entity::find()
             .filter(push_device::Column::AccountId.eq(actor.account_id()))
             .filter(push_device::Column::ExpiresAt.gt(database_time(&transaction).await?))
@@ -122,10 +116,8 @@ impl NotificationService {
         actor: &AuthenticatedSession,
         device_id: Uuid,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let removed = push_device::Entity::delete_many()
             .filter(push_device::Column::Id.eq(device_id))
             .filter(push_device::Column::AccountId.eq(actor.account_id()))

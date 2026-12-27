@@ -314,7 +314,7 @@ async fn zero_byte_reservations_are_rate_limited_and_old_confirmed_tombstones_ar
     let mut disabled_settings = settings.files.clone();
     disabled_settings.search = None;
     let search_disabled = application::files::FileService::new(
-        app.identity.clone(),
+        database.connection.clone(),
         app.organizations.clone(),
         disabled_settings,
     )?;

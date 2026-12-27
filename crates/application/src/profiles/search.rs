@@ -52,7 +52,7 @@ impl ProfileService {
                 SEARCH_WINDOW_LIMIT,
             )
             .await?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
@@ -94,19 +94,17 @@ impl ProfileService {
         let Some(search) = &self.search else {
             return Ok(());
         };
-        let Some(snapshot) = repository::for_account(&self.identity.database, account_id).await?
-        else {
+        let Some(snapshot) = repository::for_account(&self.database, account_id).await? else {
             return Ok(());
         };
-        let organizations =
-            repository::organization_ids(&self.identity.database, account_id).await?;
-        let active = repository::active(&self.identity.database, account_id).await?;
+        let organizations = repository::organization_ids(&self.database, account_id).await?;
+        let active = repository::active(&self.database, account_id).await?;
         if active && !organizations.is_empty() {
             search.upsert(serde_json::json!({"id":snapshot.id,"version":snapshot.version,"organization_ids":organizations,"display_name":snapshot.display_name,"bio":snapshot.bio})).await?;
         } else {
             search.delete(snapshot.id).await?;
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let Some(current) = profile::Entity::find_by_id(snapshot.id)
             .lock(LockType::NoKeyUpdate)
             .one(&transaction)
@@ -132,7 +130,7 @@ impl ProfileService {
         if self.search.is_none() {
             return Ok(0);
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let targets = crate::search::repair_targets::<profile::Entity>(
             &transaction,
             PROFILE_SEARCH_JOB,

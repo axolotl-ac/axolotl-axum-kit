@@ -24,9 +24,9 @@ use std::sync::Arc;
 
 #[derive(Clone)]
 pub struct IdentityService {
-    pub(crate) database: DatabaseConnection,
-    pub(crate) settings: IdentitySettings,
-    pub(crate) authorization: Arc<Authorization>,
+    pub(super) database: DatabaseConnection,
+    pub(super) settings: Arc<IdentitySettings>,
+    pub(super) authorization: Arc<Authorization>,
     passwords: PasswordOperations,
 }
 
@@ -40,7 +40,7 @@ impl IdentityService {
         let passwords = PasswordOperations::new(settings.password_concurrency).await?;
         Ok(Self {
             database,
-            settings,
+            settings: Arc::new(settings),
             authorization,
             passwords,
         })
@@ -196,43 +196,6 @@ impl IdentityService {
         })
     }
 
-    pub(crate) async fn lock_authenticated_account(
-        &self,
-        transaction: &DatabaseTransaction,
-        actor: &AuthenticatedSession,
-        require_recent_authentication: bool,
-    ) -> ApplicationResult<account::Model> {
-        let account = accounts::lock_account(transaction, actor.account_id())
-            .await?
-            .ok_or(ApplicationError::Unauthenticated)?;
-        require_authenticatable_account(&account)?;
-        let session = sessions::find_by_id(transaction, actor.session_id)
-            .await?
-            .ok_or(ApplicationError::Unauthenticated)?;
-        if !account.active
-            || !account.verified
-            || account.security_version != actor.security_version
-            || session.security_version != account.security_version
-            || session.account_id != account.id
-            || session.token_hash != actor.token_hash
-        {
-            return Err(ApplicationError::Unauthenticated);
-        }
-        if require_recent_authentication
-            && database_time(transaction).await? - session.authenticated_at > Duration::minutes(5)
-        {
-            return Err(ApplicationError::Forbidden);
-        }
-        self.authorization.require(
-            principal(&account),
-            Action::ManageAccount,
-            account.id,
-            account.id,
-            false,
-        )?;
-        Ok(account)
-    }
-
     pub(super) async fn limit_authentication_attempts(
         &self,
         operation: AuthenticationOperation,
@@ -296,9 +259,8 @@ impl IdentityService {
         }
         let password_hash = self.passwords.hash(new_password).await?;
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         if account.password_hash != snapshot.password_hash {
             return Err(ApplicationError::Unauthenticated);
         }
@@ -337,6 +299,43 @@ impl IdentityService {
         challenges::delete_for_account(transaction, account_id, None).await?;
         Ok(())
     }
+}
+
+pub(crate) async fn lock_authenticated_account(
+    transaction: &DatabaseTransaction,
+    actor: &AuthenticatedSession,
+    authorization: &Authorization,
+    require_recent_authentication: bool,
+) -> ApplicationResult<account::Model> {
+    let account = accounts::lock_account(transaction, actor.account_id())
+        .await?
+        .ok_or(ApplicationError::Unauthenticated)?;
+    require_authenticatable_account(&account)?;
+    let session = sessions::find_by_id(transaction, actor.session_id)
+        .await?
+        .ok_or(ApplicationError::Unauthenticated)?;
+    if !account.active
+        || !account.verified
+        || account.security_version != actor.security_version
+        || session.security_version != account.security_version
+        || session.account_id != account.id
+        || session.token_hash != actor.token_hash
+    {
+        return Err(ApplicationError::Unauthenticated);
+    }
+    if require_recent_authentication
+        && database_time(transaction).await? - session.authenticated_at > Duration::minutes(5)
+    {
+        return Err(ApplicationError::Forbidden);
+    }
+    authorization.require(
+        principal(&account),
+        Action::ManageAccount,
+        account.id,
+        account.id,
+        false,
+    )?;
+    Ok(account)
 }
 
 pub(crate) fn principal(account: &account::Model) -> Principal {

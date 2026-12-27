@@ -88,7 +88,7 @@ impl NotificationService {
                 push_device::Entity::delete_many()
                     .filter(push_device::Column::Id.eq(prepared.device_id))
                     .filter(push_device::Column::Version.eq(prepared.device_version))
-                    .exec(&self.identity.database)
+                    .exec(&self.database)
                     .await
                     .map_err(|_| HandlerFailure {
                         code: "push_storage_failed",
@@ -98,7 +98,7 @@ impl NotificationService {
             }
             Err(failure) => {
                 if let Some(seconds) = failure.retry_after_seconds {
-                    jobs::PostgresQueue::new(self.identity.database.clone())
+                    jobs::PostgresQueue::new(self.database.clone())
                         .defer_retry(claim, seconds)
                         .await
                         .map_err(|_| HandlerFailure {
@@ -123,7 +123,7 @@ impl NotificationService {
             .col_expr(push_delivery::Column::State, Expr::value(state))
             .filter(push_delivery::Column::Id.eq(delivery_id))
             .filter(push_delivery::Column::State.eq(PushDeliveryState::Pending))
-            .exec(&self.identity.database)
+            .exec(&self.database)
             .await?;
         Ok(())
     }
@@ -131,18 +131,18 @@ impl NotificationService {
     async fn prepare_push(&self, delivery_id: Uuid) -> ApplicationResult<Option<PreparedPush>> {
         let Some(delivery) = push_delivery::Entity::find_by_id(delivery_id)
             .filter(push_delivery::Column::State.eq(PushDeliveryState::Pending))
-            .one(&self.identity.database)
+            .one(&self.database)
             .await?
         else {
             return Ok(None);
         };
         let Some(snapshot) = notification::Entity::find_by_id(delivery.notification_id)
-            .one(&self.identity.database)
+            .one(&self.database)
             .await?
         else {
             return Ok(None);
         };
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let Some(recipient) = account::Entity::find_by_id(snapshot.recipient_id)
             .lock(LockType::NoKeyUpdate)
             .one(&transaction)
@@ -174,7 +174,7 @@ impl NotificationService {
             .one(&transaction)
             .await?
             .ok_or(crate::ApplicationError::NotFound)?;
-        self.identity.authorization.require_post(
+        self.authorization.require_post(
             principal(&recipient),
             Action::ReadPost,
             PostFacts {
@@ -223,7 +223,7 @@ impl NotificationService {
         {
             return Ok(None);
         }
-        let token = self.identity.settings.secret_keys.decrypt(
+        let token = self.secret_keys.decrypt(
             &format!("fcm-device:{}", device.id),
             &device.encrypted_token,
         )?;
