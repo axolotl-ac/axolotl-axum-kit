@@ -20,6 +20,7 @@ use utoipa::IntoParams;
 use validator::Validate;
 
 #[derive(Deserialize, IntoParams, Validate)]
+#[into_params(parameter_in = Query)]
 pub struct OidcCallbackQuery {
     #[validate(length(min = 1, max = 1024))]
     pub state: String,

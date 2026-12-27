@@ -28,36 +28,10 @@ pub async fn request_context(
         .get::<MatchedPath>()
         .map_or("unmatched", MatchedPath::as_str)
         .to_owned();
-    let timeout_seconds = state.settings.timeout_seconds;
     let span = tracing::info_span!("http_request", request_id=%request_id, method=%request.method(), route, status=tracing::field::Empty, duration_ms=tracing::field::Empty);
     async move {
         let started = Instant::now();
-        let validation = validate_origin(&state, request.method(), request.headers());
-        let mut response = match validation {
-            Err(error) => error.into_response(),
-            Ok(()) => match state.request_permits.clone().try_acquire_owned() {
-                Err(_) => ApiError::new(
-                    StatusCode::SERVICE_UNAVAILABLE,
-                    "busy",
-                    "The service is busy.",
-                )
-                .into_response(),
-                Ok(_permit) => match tokio::time::timeout(
-                    Duration::from_secs(timeout_seconds),
-                    run_validated_request(&state, request, next),
-                )
-                .await
-                {
-                    Ok(response) => response,
-                    Err(_) => ApiError::new(
-                        StatusCode::REQUEST_TIMEOUT,
-                        "request_timeout",
-                        "The request timed out.",
-                    )
-                    .into_response(),
-                },
-            },
-        };
+        let mut response = next.run(request).await;
         let status = response.status();
         if status.is_client_error() || status.is_server_error() {
             let description = response
@@ -124,6 +98,38 @@ pub async fn request_context(
     }
     .instrument(span)
     .await
+}
+
+pub async fn limit_requests(
+    State(state): State<HttpState>,
+    request: Request,
+    next: Next,
+) -> Response {
+    if let Err(error) = validate_origin(&state, request.method(), request.headers()) {
+        return error.into_response();
+    }
+    let Ok(_permit) = state.request_permits.clone().try_acquire_owned() else {
+        return ApiError::new(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "busy",
+            "The service is busy.",
+        )
+        .into_response();
+    };
+    match tokio::time::timeout(
+        Duration::from_secs(state.settings.timeout_seconds),
+        run_validated_request(&state, request, next),
+    )
+    .await
+    {
+        Ok(response) => response,
+        Err(_) => ApiError::new(
+            StatusCode::REQUEST_TIMEOUT,
+            "request_timeout",
+            "The request timed out.",
+        )
+        .into_response(),
+    }
 }
 
 async fn run_validated_request(state: &HttpState, request: Request, next: Next) -> Response {

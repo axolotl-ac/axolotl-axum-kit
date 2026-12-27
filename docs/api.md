@@ -3,6 +3,9 @@
 The production router exposes `/api/v1/`, `/health/live`, `/health/ready`, and
 `/openapi.json`. [openapi.json](openapi.json) is generated from that router's typed
 contracts with `just openapi`. `just check` rejects drift. Do not hand-edit it.
+Declare query DTOs with `#[into_params(parameter_in = Query)]`. Every path
+parameter must match a URL placeholder. Each response needs a description.
+Use the shared error responses unless the operation needs a different contract.
 
 HTTP handlers extract typed input, authentication context, and request correlation,
 call an owning application service, and translate its result. They contain no
@@ -46,6 +49,10 @@ Errors have this shape:
 
 The server generates a UUIDv7 request ID and returns `X-Request-Id`. Caller-supplied
 request IDs are not trusted. Expected failures use 400, 401, 403, 404, 409, or 429.
+Allowed origins can read `Retry-After` and `X-Request-ID` on API errors. This
+includes requests that time out (408), exceed a rate limit (429), or arrive
+while all request permits are in use (503).
+
 During planned deployment maintenance, APISIX returns `503` with code
 `maintenance`, the common error envelope, and `Retry-After: 30`. Allowed browser
 origins receive credentialed CORS and can read `Retry-After` and `X-Request-ID`.

@@ -12,6 +12,7 @@ use validator::Validate;
 
 #[derive(Deserialize, IntoParams, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct PostListQuery {
     pub state: Option<PostStateInput>,
     #[validate(range(min = 1, max = 100))]

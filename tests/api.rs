@@ -1,7 +1,11 @@
 mod support;
 
+#[path = "api/cors.rs"]
+mod cors;
 #[path = "api/mail_deliveries.rs"]
 mod mail_deliveries;
+#[path = "api/openapi.rs"]
+mod openapi;
 use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use kit::{bootstrap::bootstrap, http::build_router};

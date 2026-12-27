@@ -23,7 +23,7 @@ pub enum DownloadMethod {
     Head,
 }
 
-#[utoipa::path(post, path="/api/v1/organizations/{organization_id}/files/{file_id}/download-url", tag="Files", security(("cookieAuth"=[]),("bearerAuth"=[])), params(("organization_id"=Uuid,Path),("file_id"=Uuid,Path)), request_body=CreateDownloadUrlInput, responses((status=200,body=PresignedTransferOutput),(status=404),(status=503)))]
+#[utoipa::path(post, path="/api/v1/organizations/{organization_id}/files/{file_id}/download-url", tag="Files", security(("cookieAuth"=[]),("bearerAuth"=[])), params(("organization_id"=Uuid,Path),("file_id"=Uuid,Path)), request_body=CreateDownloadUrlInput, responses((status=200,body=PresignedTransferOutput)))]
 pub async fn create_download_url(
     State(state): State<HttpState>,
     Session(actor): Session,

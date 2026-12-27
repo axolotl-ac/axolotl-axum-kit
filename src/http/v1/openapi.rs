@@ -98,6 +98,15 @@ pub fn document() -> utoipa::openapi::OpenApi {
                             .into()
                     });
             }
+            for (status, response) in &mut operation.responses.responses {
+                if let utoipa::openapi::RefOr::T(response) = response
+                    && response.description.is_empty()
+                    && let Ok(code) = status.parse::<axum::http::StatusCode>()
+                    && let Some(reason) = code.canonical_reason()
+                {
+                    response.description = reason.into();
+                }
+            }
         }
     }
     document

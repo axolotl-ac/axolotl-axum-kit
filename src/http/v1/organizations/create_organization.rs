@@ -14,7 +14,7 @@ use validator::Validate;
 #[serde(deny_unknown_fields)]
 pub struct OrganizationInput {
     #[validate(custom(function = "validation::organization_name"))]
-    /// Trimmed name must contain 1 to 100 Unicode characters.
+    /// Trim the name to 1–100 Unicode characters. Control characters are invalid.
     pub name: String,
 }
 
