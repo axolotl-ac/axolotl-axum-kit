@@ -5,7 +5,7 @@ use crate::{
     identity::AuthenticatedSession,
     pagination::{NumberedPageRequest, SEARCH_WINDOW_LIMIT, SearchPage},
     posts::PostState,
-    search::versioned_candidates,
+    search::{in_search_order, versioned_candidates},
 };
 use jobs::{Claim, HandlerFailure, TraceContext};
 use sea_orm::{
@@ -58,7 +58,7 @@ impl PostService {
             .organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let mut rows = post::Entity::find()
+        let rows = post::Entity::find()
             .filter(post::Column::OrganizationId.eq(organization_id))
             .filter(repository::published_condition())
             .filter(versioned_candidates(
@@ -71,11 +71,7 @@ impl PostService {
         for row in &rows {
             self.require_read(actor, row, organization.owner_id)?;
         }
-        rows.sort_by_key(|row| {
-            hits.iter()
-                .position(|hit| hit.id == row.id)
-                .unwrap_or(usize::MAX)
-        });
+        let rows = in_search_order(rows, hits.into_iter().map(|hit| hit.id), |row| row.id);
         let page = page.from_authorized_rows(rows);
         let items = self
             .summaries(&transaction, organization_id, page.items)

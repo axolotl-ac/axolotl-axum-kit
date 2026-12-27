@@ -364,15 +364,10 @@ impl FileService {
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let mut files =
-            repository::ready_candidates(&transaction, organization_id, candidates.clone()).await?;
+        let files =
+            repository::ready_candidates(&transaction, organization_id, &candidates).await?;
         transaction.commit().await?;
-        files.sort_by_key(|file| {
-            candidates
-                .iter()
-                .position(|id| *id == file.id)
-                .unwrap_or(usize::MAX)
-        });
+        let files = crate::search::in_search_order(files, candidates, |file| file.id);
         Ok(files.into_iter().take(20).map(Into::into).collect())
     }
 

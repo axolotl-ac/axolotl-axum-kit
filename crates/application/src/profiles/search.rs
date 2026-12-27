@@ -4,7 +4,7 @@ use crate::{
     database::database_time,
     identity::AuthenticatedSession,
     pagination::{NumberedPageRequest, SEARCH_WINDOW_LIMIT, SearchPage},
-    search::versioned_candidates,
+    search::{in_search_order, versioned_candidates},
 };
 use jobs::{Claim, HandlerFailure, TraceContext};
 use sea_orm::{
@@ -56,7 +56,7 @@ impl ProfileService {
         self.organizations
             .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let mut rows = repository::visible_in_organization(organization_id)
+        let rows = repository::visible_in_organization(organization_id)
             .filter(versioned_candidates(
                 &hits,
                 (profile::Entity, profile::Column::Id),
@@ -64,11 +64,7 @@ impl ProfileService {
             ))
             .all(&transaction)
             .await?;
-        rows.sort_by_key(|row| {
-            hits.iter()
-                .position(|hit| hit.id == row.id)
-                .unwrap_or(usize::MAX)
-        });
+        let rows = in_search_order(rows, hits.into_iter().map(|hit| hit.id), |row| row.id);
         transaction.commit().await?;
         Ok(page.from_authorized_rows(rows.into_iter().map(Into::into).collect()))
     }
