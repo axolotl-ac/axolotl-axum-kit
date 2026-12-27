@@ -60,6 +60,7 @@ fn claim() -> Claim {
         max_attempts: 5,
         claim_token: Uuid::now_v7(),
         deadline_at: chrono::Utc::now() + chrono::Duration::seconds(30),
+        lease_deadline: tokio::time::Instant::now() + Duration::from_secs(10),
         execution_deadline: tokio::time::Instant::now() + Duration::from_secs(30),
     }
 }

@@ -97,3 +97,37 @@ async fn renewal_allows_the_handler_to_release_the_last_connection() -> anyhow::
     pool.close().await?;
     database.finish().await
 }
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL; run just test-db"]
+async fn stalled_renewal_stops_polling_the_handler_at_lease_expiry() -> anyhow::Result<()> {
+    let database = TestDatabase::create().await?;
+    let queue = PostgresQueue::new(database.connection.clone());
+    let id = queued_job(&database).await?;
+    let settings = WorkerSettings {
+        lease_seconds: 3,
+        execution_seconds: 15,
+        ..Default::default()
+    };
+    let claim = queue
+        .claim(settings.lease_seconds, settings.execution_seconds)
+        .await?
+        .unwrap();
+    let blocker = database.connection.begin().await?;
+    job::Entity::find_by_id(id)
+        .lock_exclusive()
+        .one(&blocker)
+        .await?;
+    let handler = async {
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        panic!("handler ran after the last confirmed lease");
+    };
+    let (outcome, waiting) = tokio::join!(
+        jobs::run_one(&queue, claim, settings, handler),
+        database.wait_for_blocked_queries("%jobs%", 1),
+    );
+    blocker.commit().await?;
+    waiting?;
+    assert!(matches!(outcome, Err(JobError::LeaseLost)));
+    database.finish().await
+}

@@ -11,11 +11,14 @@ the current token, running state, and a live lease. A stale worker cannot overwr
 a replacement's result. Database time governs lease authority. A corresponding
 Tokio monotonic deadline bounds the complete handler/heartbeat operation.
 
-Renewal, retry deferral, and completion lock the running attempt before they
-check lease time. A row lock wait can outlast a valid lease. Each operation
-rejects the expired attempt even if another worker has not claimed the job.
+Renewal, retry deferral, and completion skip expired claims before locking.
+Each write rechecks the lease after it acquires the lock. A lock wait can
+outlast a valid lease. If the write loses its lease, the transaction finishes
+rollback before returning so another worker can recover the job.
 The worker polls the handler while a renewal waits for a database connection.
-The initial claim covers the first third of the lease before renewal starts.
+Renewal starts one third into each lease. A local monotonic timer stops the
+handler at the last confirmed lease deadline if renewal stalls. PostgreSQL
+still checks authority on every write.
 
 Workers claim ready work immediately while execution slots are available and
 refill capacity as running jobs finish. `WORKER_POLL_MILLISECONDS` defaults to

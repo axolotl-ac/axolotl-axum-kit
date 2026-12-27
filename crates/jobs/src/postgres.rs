@@ -47,6 +47,7 @@ pub struct Claim {
     pub max_attempts: i32,
     pub claim_token: Uuid,
     pub deadline_at: DateTime<Utc>,
+    pub lease_deadline: tokio::time::Instant,
     pub execution_deadline: tokio::time::Instant,
 }
 
@@ -282,6 +283,8 @@ impl PostgresQueue {
                 max_attempts: candidate.max_attempts,
                 claim_token: attempt_id,
                 deadline_at,
+                lease_deadline: execution_started
+                    + std::time::Duration::from_secs(lease_seconds as u64),
                 execution_deadline: execution_started
                     + std::time::Duration::from_secs(execution_seconds as u64),
             }));
@@ -291,11 +294,12 @@ impl PostgresQueue {
     async fn lock_claim(&self, claim: &Claim) -> Result<DatabaseTransaction, JobError> {
         let transaction = self.database.begin().await?;
         // PostgreSQL can evaluate an UPDATE predicate before waiting for the row.
-        // Lock the attempt first so the subsequent write checks a fresh clock.
+        // Skip already expired claims. Recheck the clock in the write after locking.
+        // Await rollback on a lost lease so SKIP LOCKED recovery can see the row.
         job::Entity::find()
             .select_only()
             .column(job::Column::Id)
-            .filter(running_claim(claim))
+            .filter(valid_claim(claim))
             .lock(LockType::NoKeyUpdate)
             .into_tuple::<Uuid>()
             .one(&transaction)
@@ -320,6 +324,7 @@ impl PostgresQueue {
             .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
         transaction.commit().await?;
@@ -371,6 +376,7 @@ impl PostgresQueue {
             .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
         job_attempt::Entity::update_many()
@@ -402,6 +408,7 @@ impl PostgresQueue {
             .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
         transaction.commit().await?;
@@ -472,15 +479,12 @@ impl PostgresQueue {
     }
 }
 
-fn running_claim(claim: &Claim) -> Condition {
+fn valid_claim(claim: &Claim) -> Condition {
     Condition::all()
         .add(job::Column::Id.eq(claim.id))
         .add(job::Column::ClaimToken.eq(claim.claim_token))
         .add(job::Column::State.eq(JobState::Running))
-}
-
-fn valid_claim(claim: &Claim) -> Condition {
-    running_claim(claim).add(Expr::col(job::Column::LeaseUntil).gt(Func::cust("clock_timestamp")))
+        .add(Expr::col(job::Column::LeaseUntil).gt(Func::cust("clock_timestamp")))
 }
 
 fn retry_delay_seconds(attempt: i32) -> i64 {

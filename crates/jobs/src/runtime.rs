@@ -128,38 +128,44 @@ pub async fn run_one<F: Future<Output = Result<(), HandlerFailure>>>(
     settings: WorkerSettings,
     handler: F,
 ) -> Result<(), JobError> {
+    settings.validate()?;
     let span = tracing::info_span!("job", job_id=%claim.id, attempt_id=%claim.claim_token,
         attempt=claim.attempts, job_kind=%claim.kind, request_id=%claim.request_id);
     async {
-        // A handler can hold the last pool connection while the heartbeat waits.
-        // Poll both futures until the handler finishes or the lease is lost.
-        let renew = async {
-            let period = Duration::from_secs((settings.lease_seconds / 3) as u64);
-            let mut heartbeat =
-                tokio::time::interval_at(tokio::time::Instant::now() + period, period);
-            heartbeat.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
-            loop {
-                heartbeat.tick().await;
-                if let Err(error) = queue.heartbeat(&claim, settings.lease_seconds).await {
-                    break error;
-                }
-            }
-        };
         let execution = async {
-            tokio::select! {
-                result = handler => Ok(result),
-                error = renew => Err(error),
+            let lease = Duration::from_secs(settings.lease_seconds as u64);
+            let renew_before_expiry = lease * 2 / 3;
+            let mut lease_deadline = claim.lease_deadline;
+            tokio::pin!(handler);
+            loop {
+                // A handler can hold the last pool connection while renewal waits.
+                let renew = async {
+                    tokio::time::sleep_until(lease_deadline - renew_before_expiry).await;
+                    // Start the local bound before PostgreSQL samples its own clock.
+                    let started = tokio::time::Instant::now();
+                    queue.heartbeat(&claim, settings.lease_seconds).await?;
+                    Ok::<_, JobError>(started + lease)
+                };
+                // Never poll a ready handler past the last confirmed lease.
+                lease_deadline = tokio::select! {
+                    biased;
+                    _ = tokio::time::sleep_until(claim.execution_deadline) => {
+                        return Ok(Some(("execution_timeout", true)));
+                    }
+                    _ = tokio::time::sleep_until(lease_deadline) => return Err(JobError::LeaseLost),
+                    renewed = renew => renewed?,
+                    result = &mut handler => {
+                        return Ok(result.err().map(|failure| (failure.code, failure.retryable)));
+                    }
+                };
             }
         };
-        let result = tokio::time::timeout_at(claim.execution_deadline, execution).await;
-        let failure = match result {
-            Ok(Ok(Ok(()))) => None,
-            Ok(Ok(Err(failure))) => Some((failure.code, failure.retryable)),
-            Ok(Err(error)) => {
+        let failure = match execution.await {
+            Ok(failure) => failure,
+            Err(error) => {
                 record_job_error(&claim, "heartbeat", &error);
                 return Err(error);
             }
-            Err(_) => Some(("execution_timeout", true)),
         };
         tracing::info!(
             outcome = failure.map_or("succeeded", |(code, _)| code),
