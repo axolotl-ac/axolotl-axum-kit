@@ -54,12 +54,24 @@ pub async fn connect_database(settings: &DatabaseSettings) -> anyhow::Result<Dat
 }
 
 pub async fn bootstrap(settings: &Settings) -> anyhow::Result<Application> {
+    assemble(settings, settings.oidc.clone()).await
+}
+
+/// These processes never start login flows or handle callbacks.
+pub async fn bootstrap_background(settings: &Settings) -> anyhow::Result<Application> {
+    assemble(settings, Vec::new()).await
+}
+
+async fn assemble(
+    settings: &Settings,
+    providers: Vec<application::identity::oidc::ProviderSettings>,
+) -> anyhow::Result<Application> {
     let database = connect_database(&settings.database).await?;
     migration::require_current_schema(&database).await?;
     let authorization = Arc::new(Authorization::new()?);
     let identity =
         IdentityService::new(database.clone(), settings.identity.clone(), authorization).await?;
-    let oidc = OidcService::discover(identity.clone(), settings.oidc.clone()).await?;
+    let oidc = OidcService::discover(identity.clone(), providers).await?;
     let human_verification = HumanVerificationService::new(settings.human_verification.clone())?;
     let organizations = OrganizationService::new(identity.clone());
     let api_access = ApiAccessService::new(identity.clone(), organizations.clone());

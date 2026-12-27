@@ -121,7 +121,9 @@ no schema-owner privileges. Authentication cleanup retains its per-table bounds.
 `OIDC_PROVIDERS` configures multiple named providers together. Login and linking
 select a provider through the existing `{provider}` route parameter. Names must
 be unique. Each entry has its own issuer, client credentials, and callback URL.
-No provider is enabled by default. See [runtime configuration](../runtime.md).
+No provider is enabled by default. Only the API performs discovery during startup.
+If discovery fails, the API fails startup. Background processes can still run.
+See [runtime configuration](../runtime.md).
 
 Each new verified OIDC account registers a welcome email in the account-creation
 transaction. A returning identity or a link operation does not register another
