@@ -757,6 +757,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "axolotl-axum-kit"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "application",
+ "auth-core",
+ "aws-sdk-s3",
+ "axum",
+ "axum-test",
+ "bytes",
+ "chrono",
+ "cookie",
+ "futures-util",
+ "jobs",
+ "mail",
+ "migration",
+ "openidconnect",
+ "percent-encoding",
+ "reqwest 0.13.5",
+ "sea-orm",
+ "sentry",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "test-support",
+ "tokio",
+ "tokio-util",
+ "totp-rs",
+ "tower",
+ "tower-http 0.7.1",
+ "tracing",
+ "tracing-subscriber",
+ "url",
+ "utoipa",
+ "uuid",
+ "validator",
+]
+
+[[package]]
 name = "axum"
 version = "0.8.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2253,45 +2292,6 @@ name = "hex"
 version = "0.4.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
-
-[[package]]
-name = "axolotl-axum-kit"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "application",
- "auth-core",
- "aws-sdk-s3",
- "axum",
- "axum-test",
- "bytes",
- "chrono",
- "cookie",
- "futures-util",
- "jobs",
- "mail",
- "migration",
- "openidconnect",
- "percent-encoding",
- "reqwest 0.13.5",
- "sea-orm",
- "sentry",
- "serde",
- "serde_json",
- "tempfile",
- "test-support",
- "tokio",
- "tokio-util",
- "totp-rs",
- "tower",
- "tower-http 0.7.1",
- "tracing",
- "tracing-subscriber",
- "url",
- "utoipa",
- "uuid",
- "validator",
-]
 
 [[package]]
 name = "hkdf"
