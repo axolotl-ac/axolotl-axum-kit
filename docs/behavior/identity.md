@@ -30,8 +30,10 @@ bearer sessions, so native clients stay signed in between uses. Startup rejects
 lifetimes that cannot produce a supported expiry date from the current time.
 Session issuance and activity check expiry arithmetic again with database time.
 Recent authentication is a separate five-minute window from the last primary login.
-Activity extends idle expiry at most once per minute and never beyond the
-absolute deadline. Rotation replaces the credential. The old token stops working
+Activity extends idle expiry at most once per minute for idle windows of two
+minutes or more. For shorter windows, each successful authentication renews
+the idle deadline. Renewal never extends the absolute deadline.
+Rotation replaces the credential. The old token stops working
 across instances. Lists and revocation are owner-scoped. Account deactivation,
 password reset/change, an initial password, and MFA configuration changes
 invalidate existing sessions and outstanding challenges. Deactivation is not

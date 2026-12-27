@@ -15,6 +15,8 @@ use jobs::TraceContext;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
 
+const SESSION_TOUCH_INTERVAL: Duration = Duration::minutes(1);
+
 impl IdentityService {
     #[tracing::instrument(skip_all)]
     pub async fn authenticate_session(
@@ -43,8 +45,11 @@ impl IdentityService {
             return Err(ApplicationError::Unauthenticated);
         }
         let now = database_time(&transaction).await?;
-        if now - session.last_seen_at >= Duration::minutes(1) {
-            sessions::touch_session(
+        // A short idle window can expire before the next throttled write.
+        let short_window =
+            self.settings.session_idle_seconds < 2 * SESSION_TOUCH_INTERVAL.num_seconds();
+        if short_window || now - session.last_seen_at >= SESSION_TOUCH_INTERVAL {
+            let renewed = sessions::touch_session(
                 &transaction,
                 session.id,
                 now,
@@ -52,6 +57,9 @@ impl IdentityService {
                     .min(session.expires_at),
             )
             .await?;
+            if !renewed {
+                return Err(ApplicationError::Unauthenticated);
+            }
         }
         let actor = AuthenticatedSession {
             principal: principal(&account),
