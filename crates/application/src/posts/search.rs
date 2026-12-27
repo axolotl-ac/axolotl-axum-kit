@@ -9,9 +9,8 @@ use crate::{
 };
 use jobs::{Claim, HandlerFailure, TraceContext};
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, Order, QueryFilter, QueryOrder,
-    QuerySelect, Set, TransactionTrait,
-    sea_query::{LockType, NullOrdering},
+    ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QuerySelect, Set,
+    TransactionTrait, sea_query::LockType,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
@@ -172,21 +171,20 @@ impl PostService {
             return Ok(0);
         }
         let transaction = self.identity.database.begin().await?;
-        let rows = post::Entity::find()
-            .order_by_with_nulls(
-                post::Column::SearchReconciledAt,
-                Order::Asc,
-                NullOrdering::First,
-            )
-            .order_by_asc(post::Column::Id)
-            .limit(100)
-            .all(&transaction)
-            .await?;
-        for row in &rows {
-            self.enqueue_search(&transaction, row.id, TraceContext::default())
+        let targets = crate::search::repair_targets::<post::Entity>(
+            &transaction,
+            POST_SEARCH_JOB,
+            "post_id",
+            post::Column::Id,
+            post::Column::SearchReconciledAt,
+            post::Column::Id,
+        )
+        .await?;
+        for &id in &targets {
+            self.enqueue_search(&transaction, id, TraceContext::default())
                 .await?;
         }
         transaction.commit().await?;
-        Ok(rows.len() as u64)
+        Ok(targets.len() as u64)
     }
 }

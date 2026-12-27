@@ -16,7 +16,7 @@ use sea_orm::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Result<Uuid> {
+pub(super) async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Result<Uuid> {
     let reserved = f
         .app
         .files

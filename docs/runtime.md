@@ -187,7 +187,11 @@ to profiles. Duplicate names fail configuration. Run
 integrations. `manage repair-search` and scheduled maintenance share
 one explicit coordinator and enqueue at most 100 rows per configured domain per
 run. They prioritize rows that have never been reconciled, then the least recently
-reconciled rows. Repeated repair eventually visits the current dataset.
+reconciled rows. Each scan skips IDs with pending or running indexing jobs
+before applying the batch limit. A transaction-level advisory lock lets only
+one repair scan per job kind run at a time. A competing scan returns zero.
+Ordinary edits still queue their own work, including edits during a repair.
+Membership changes queue profile updates only when profile search is enabled.
 Startup does not perform an implicit full rebuild.
 
 `FCM_ENABLED=false` is the default. The inbox and comment transactions work

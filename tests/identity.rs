@@ -82,7 +82,7 @@ async fn caller_transaction_rolls_back_domain_and_job_together() -> anyhow::Resu
     let database = TestDatabase::create().await?;
     let identity = database.identity_service().await?;
     let (actor, _) = database.verified_account(&identity).await?;
-    let organizations = OrganizationService::new(identity);
+    let organizations = OrganizationService::new(identity, false);
     let transaction = database.connection.begin().await?;
     organizations
         .create_organization_in_transaction(&transaction, &actor, "Rolled back".into())

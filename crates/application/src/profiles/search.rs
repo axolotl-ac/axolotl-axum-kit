@@ -8,9 +8,8 @@ use crate::{
 };
 use jobs::{Claim, HandlerFailure, TraceContext};
 use sea_orm::{
-    ActiveModelTrait, EntityTrait, IntoActiveModel, Order, QueryFilter, QueryOrder, QuerySelect,
-    Set, TransactionTrait,
-    sea_query::{LockType, NullOrdering},
+    ActiveModelTrait, EntityTrait, IntoActiveModel, QueryFilter, QuerySelect, Set,
+    TransactionTrait, sea_query::LockType,
 };
 use uuid::Uuid;
 
@@ -138,21 +137,19 @@ impl ProfileService {
             return Ok(0);
         }
         let transaction = self.identity.database.begin().await?;
-        let profiles = profile::Entity::find()
-            .order_by_with_nulls(
-                profile::Column::SearchReconciledAt,
-                Order::Asc,
-                NullOrdering::First,
-            )
-            .order_by_asc(profile::Column::Id)
-            .limit(100)
-            .all(&transaction)
-            .await?;
-        for profile in &profiles {
-            super::enqueue_search(&transaction, profile.account_id, TraceContext::default())
-                .await?;
+        let targets = crate::search::repair_targets::<profile::Entity>(
+            &transaction,
+            PROFILE_SEARCH_JOB,
+            "account_id",
+            profile::Column::AccountId,
+            profile::Column::SearchReconciledAt,
+            profile::Column::Id,
+        )
+        .await?;
+        for &id in &targets {
+            super::enqueue_search(&transaction, id, TraceContext::default()).await?;
         }
         transaction.commit().await?;
-        Ok(profiles.len() as u64)
+        Ok(targets.len() as u64)
     }
 }

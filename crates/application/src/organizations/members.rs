@@ -24,7 +24,7 @@ impl OrganizationService {
             return Err(ApplicationError::Conflict);
         }
         repository::insert_member(&transaction, organization_id, account_id).await?;
-        crate::profiles::membership_changed(&transaction, account_id).await?;
+        self.membership_changed(&transaction, account_id).await?;
         transaction.commit().await?;
         Ok(())
     }
@@ -46,7 +46,7 @@ impl OrganizationService {
         if removed != 1 {
             return Err(ApplicationError::NotFound);
         }
-        crate::profiles::membership_changed(&transaction, account_id).await?;
+        self.membership_changed(&transaction, account_id).await?;
         transaction.commit().await?;
         Ok(())
     }

@@ -1,3 +1,6 @@
+mod repair;
+pub(crate) use repair::repair_targets;
+
 use crate::pagination::SEARCH_WINDOW_LIMIT;
 use crate::{ApplicationError, ApplicationResult, config::SecretString};
 use futures_util::StreamExt;

@@ -5,5 +5,5 @@ pub mod entities;
 mod postgres;
 mod runtime;
 
-pub use postgres::{Claim, JobError, PostgresQueue, TraceContext, enqueue};
+pub use postgres::{Claim, JobError, PostgresQueue, TraceContext, enqueue, without_active_job};
 pub use runtime::{HandlerFailure, WorkerSettings, run, run_one};

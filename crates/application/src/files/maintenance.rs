@@ -199,21 +199,20 @@ impl FileService {
             return Ok(0);
         }
         let transaction = self.identity.database.begin().await?;
-        let candidates = file::Entity::find()
-            .order_by_with_nulls(
-                file::Column::SearchReconciledAt,
-                Order::Asc,
-                NullOrdering::First,
-            )
-            .order_by_asc(file::Column::Id)
-            .limit(100)
-            .all(&transaction)
-            .await?;
-        for candidate in &candidates {
-            self.enqueue_search(&transaction, candidate.id, TraceContext::default())
+        let targets = crate::search::repair_targets::<file::Entity>(
+            &transaction,
+            FILE_SEARCH_JOB,
+            "file_id",
+            file::Column::Id,
+            file::Column::SearchReconciledAt,
+            file::Column::Id,
+        )
+        .await?;
+        for &id in &targets {
+            self.enqueue_search(&transaction, id, TraceContext::default())
                 .await?;
         }
         transaction.commit().await?;
-        Ok(candidates.len() as u64)
+        Ok(targets.len() as u64)
     }
 }

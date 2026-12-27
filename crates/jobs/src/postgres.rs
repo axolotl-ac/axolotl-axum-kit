@@ -76,6 +76,22 @@ pub async fn enqueue<T: Serialize>(
     Ok(())
 }
 
+/// Match targets with no pending or running application job for the given payload ID.
+pub fn without_active_job(job_kind: &str, payload_key: &str, target: impl ColumnTrait) -> Expr {
+    let payload_id = Func::cust("jsonb_extract_path_text")
+        .arg(job::Column::Payload.into_expr())
+        .arg(payload_key.to_owned());
+    let active = job::Entity::find()
+        .select_only()
+        .column(job::Column::Id)
+        .filter(job::Column::Queue.eq(APPLICATION_QUEUE))
+        .filter(job::Column::Kind.eq(job_kind))
+        .filter(job::Column::State.is_in([JobState::Pending, JobState::Running]))
+        .filter(target.into_expr().cast_as("text").eq(payload_id))
+        .into_query();
+    Expr::not_exists(active)
+}
+
 #[derive(Clone)]
 pub struct PostgresQueue {
     database: DatabaseConnection,

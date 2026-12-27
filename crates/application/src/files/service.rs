@@ -391,6 +391,7 @@ impl FileService {
                 )
                 .filter(file::Column::Id.eq(file_id))
                 .filter(file::Column::State.eq(FileState::Ready))
+                .filter(file::Column::SearchDocumentMayExist.eq(false))
                 .exec(transaction)
                 .await?;
             jobs::enqueue(

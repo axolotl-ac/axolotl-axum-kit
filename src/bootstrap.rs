@@ -73,7 +73,8 @@ async fn assemble(
         IdentityService::new(database.clone(), settings.identity.clone(), authorization).await?;
     let oidc = OidcService::discover(identity.clone(), providers).await?;
     let human_verification = HumanVerificationService::new(settings.human_verification.clone())?;
-    let organizations = OrganizationService::new(identity.clone());
+    let organizations =
+        OrganizationService::new(identity.clone(), settings.profile_search.is_some());
     let api_access = ApiAccessService::new(identity.clone(), organizations.clone());
     let files = FileService::new(
         identity.clone(),

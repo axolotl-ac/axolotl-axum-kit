@@ -11,6 +11,7 @@ use uuid::Uuid;
 #[derive(Clone)]
 pub struct OrganizationService {
     pub(super) identity: IdentityService,
+    profile_search_enabled: bool,
 }
 
 pub struct OrganizationSummary {
@@ -31,8 +32,22 @@ impl From<organization::Model> for OrganizationSummary {
 }
 
 impl OrganizationService {
-    pub fn new(identity: IdentityService) -> Self {
-        Self { identity }
+    pub fn new(identity: IdentityService, profile_search_enabled: bool) -> Self {
+        Self {
+            identity,
+            profile_search_enabled,
+        }
+    }
+
+    pub(super) async fn membership_changed(
+        &self,
+        transaction: &DatabaseTransaction,
+        account_id: Uuid,
+    ) -> ApplicationResult<()> {
+        if self.profile_search_enabled {
+            crate::profiles::membership_changed(transaction, account_id).await?;
+        }
+        Ok(())
     }
 
     #[tracing::instrument(skip_all, fields(account_id = %actor.account_id()))]
@@ -61,7 +76,8 @@ impl OrganizationService {
             .await?;
         let organization =
             repository::insert_organization(transaction, name, actor.account_id()).await?;
-        crate::profiles::membership_changed(transaction, actor.account_id()).await?;
+        self.membership_changed(transaction, actor.account_id())
+            .await?;
         Ok(organization.into())
     }
 

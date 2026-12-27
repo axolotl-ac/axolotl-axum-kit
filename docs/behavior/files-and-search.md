@@ -92,7 +92,9 @@ Ready/deleting transitions enqueue indexing jobs in their DB transaction. Worker
 wait for each asynchronous Meilisearch task to complete, then recheck current
 state/revision and repeat reconciliation when necessary. An ambiguous network
 failure is retryable. Maintenance can enqueue a bounded repair batch to correct
-late writes or an index rebuilt after data loss. Searches are eventually
+late writes or an index rebuilt after data loss. Repair skips files with
+pending or running search jobs. A completed or failed job does not prevent
+later repair. Searches are eventually
 consistent. PostgreSQL is always authoritative for access.
 
 ## Integration boundary
