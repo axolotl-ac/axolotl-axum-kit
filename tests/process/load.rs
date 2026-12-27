@@ -130,7 +130,7 @@ fn configure_file_integrations(environment: &mut ProcessEnvironment) -> Result<(
         [
             ("S3_ENDPOINT", storage_endpoint),
             ("S3_PUBLIC_ENDPOINT", public_storage_endpoint.to_string()),
-            ("S3_BUCKET", "kit-files".into()),
+            ("S3_BUCKET", test_support::storage::BUCKET.into()),
             ("S3_REGION", "us-east-1".into()),
             ("S3_ACCESS_KEY", "kit-local-access".into()),
             ("S3_SECRET_KEY", "kit-local-development-secret-only".into()),

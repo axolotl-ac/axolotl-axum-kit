@@ -278,7 +278,7 @@ async fn exact_lengths_completion_and_empty_originals_are_enforced() -> anyhow::
     }
     client
         .put_object()
-        .bucket("kit-files")
+        .bucket(test_support::storage::BUCKET)
         .key(format!("originals/{}/{}", organization.id, reservation.id))
         .content_type("application/octet-stream")
         .content_encoding("identity")
@@ -408,7 +408,7 @@ async fn deletion_retains_quota_and_cleanup_removes_late_presigned_uploads() -> 
     assert!(
         client
             .head_object()
-            .bucket("kit-files")
+            .bucket(test_support::storage::BUCKET)
             .key(key)
             .send()
             .await

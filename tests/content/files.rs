@@ -46,15 +46,12 @@ pub(super) async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Resu
     for header in &transfer.headers {
         request = request.header(&header.name, &header.value);
     }
-    anyhow::ensure!(
-        request
-            .send()
-            .await
-            .map_err(|_| anyhow::anyhow!("direct PUT failed"))?
-            .status()
-            .is_success(),
-        "direct PUT refused"
-    );
+    let status = request
+        .send()
+        .await
+        .map_err(|_| anyhow::anyhow!("direct PUT failed"))?
+        .status();
+    anyhow::ensure!(status.is_success(), "direct PUT refused with {status}");
     f.app
         .files
         .complete_upload(
