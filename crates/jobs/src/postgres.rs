@@ -6,7 +6,7 @@ use chrono::{DateTime, Duration, Utc};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection,
     DatabaseTransaction, DbErr, EntityTrait, ExprTrait, IntoActiveModel, QueryFilter, QueryOrder,
-    QuerySelect, QueryTrait, Set, TransactionTrait,
+    QuerySelect, QueryTrait, Select, Set, TransactionTrait,
     sea_query::{Expr, Func, LockBehavior, LockType, OnConflict, Query},
 };
 use serde::{Deserialize, Serialize};
@@ -47,6 +47,7 @@ pub struct Claim {
     pub max_attempts: i32,
     pub claim_token: Uuid,
     pub deadline_at: DateTime<Utc>,
+    pub lease_deadline: tokio::time::Instant,
     pub execution_deadline: tokio::time::Instant,
 }
 
@@ -74,6 +75,28 @@ pub async fn enqueue<T: Serialize>(
     .insert(transaction)
     .await?;
     Ok(())
+}
+
+// The jobs CHECK constraints make unfinished rows exactly the pending and
+// running jobs. Match the partial index without estimating each state's share.
+fn unfinished_jobs(queue: &str) -> Select<job::Entity> {
+    job::Entity::find()
+        .filter(job::Column::Queue.eq(queue))
+        .filter(job::Column::FinishedAt.is_null())
+}
+
+/// Match targets with no pending or running application job for the given payload ID.
+pub fn without_active_job(job_kind: &str, payload_key: &str, target: impl ColumnTrait) -> Expr {
+    let payload_id = Func::cust("jsonb_extract_path_text")
+        .arg(job::Column::Payload.into_expr())
+        .arg(payload_key.to_owned());
+    let active = unfinished_jobs(APPLICATION_QUEUE)
+        .select_only()
+        .column(job::Column::Id)
+        .filter(job::Column::Kind.eq(job_kind))
+        .filter(target.into_expr().cast_as("text").eq(payload_id))
+        .into_query();
+    Expr::not_exists(active)
 }
 
 #[derive(Clone)]
@@ -149,27 +172,14 @@ impl PostgresQueue {
         }
         loop {
             let transaction = self.database.begin().await?;
-            let candidate = job::Entity::find()
-                .filter(job::Column::Queue.eq(&self.queue))
-                .filter(
-                    Condition::any()
-                        .add(
-                            Condition::all()
-                                .add(job::Column::State.eq(JobState::Pending))
-                                .add(
-                                    Expr::col(job::Column::AvailableAt)
-                                        .lte(Func::cust("clock_timestamp")),
-                                ),
-                        )
-                        .add(
-                            Condition::all()
-                                .add(job::Column::State.eq(JobState::Running))
-                                .add(
-                                    Expr::col(job::Column::LeaseUntil)
-                                        .lte(Func::cust("clock_timestamp")),
-                                ),
-                        ),
-                )
+            // Only running jobs have a lease. Its expiry governs recovery even
+            // when a provider has already deferred the next attempt.
+            let eligible_at = Func::coalesce([
+                job::Column::LeaseUntil.into_expr(),
+                job::Column::AvailableAt.into_expr(),
+            ]);
+            let candidate = unfinished_jobs(&self.queue)
+                .filter(Expr::expr(eligible_at).lte(Func::cust("clock_timestamp")))
                 .order_by_asc(job::Column::AvailableAt)
                 .order_by_asc(job::Column::Id)
                 .lock_with_behavior(LockType::Update, LockBehavior::SkipLocked)
@@ -266,29 +276,54 @@ impl PostgresQueue {
                 max_attempts: candidate.max_attempts,
                 claim_token: attempt_id,
                 deadline_at,
+                lease_deadline: execution_started
+                    + std::time::Duration::from_secs(lease_seconds as u64),
                 execution_deadline: execution_started
                     + std::time::Duration::from_secs(execution_seconds as u64),
             }));
         }
     }
 
+    async fn lock_claim(&self, claim: &Claim) -> Result<DatabaseTransaction, JobError> {
+        let transaction = self.database.begin().await?;
+        // PostgreSQL can evaluate an UPDATE predicate before waiting for the row.
+        // Skip already expired claims. Recheck the clock in the write after locking.
+        // Await rollback on a lost lease so SKIP LOCKED recovery can see the row.
+        let locked = job::Entity::find()
+            .select_only()
+            .column(job::Column::Id)
+            .filter(valid_claim(claim))
+            .lock(LockType::NoKeyUpdate)
+            .into_tuple::<Uuid>()
+            .one(&transaction)
+            .await?;
+        if locked.is_none() {
+            transaction.rollback().await?;
+            return Err(JobError::LeaseLost);
+        }
+        Ok(transaction)
+    }
+
     pub async fn heartbeat(&self, claim: &Claim, lease_seconds: i32) -> Result<(), JobError> {
         if lease_seconds < 1 {
             return Err(JobError::Invalid);
         }
+        let transaction = self.lock_claim(claim).await?;
         let lease_until = std::cmp::min(
-            database_time(&self.database).await? + Duration::seconds(i64::from(lease_seconds)),
+            database_time(&transaction).await? + Duration::seconds(i64::from(lease_seconds)),
             claim.deadline_at,
         );
         let updated = job::Entity::update_many()
             .col_expr(job::Column::LeaseUntil, Expr::value(lease_until))
             .filter(valid_claim(claim))
             .filter(Expr::col(job::Column::DeadlineAt).gt(Func::cust("clock_timestamp")))
-            .exec(&self.database)
+            .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
+        transaction.commit().await?;
         Ok(())
     }
 
@@ -310,7 +345,7 @@ impl PostgresQueue {
         if error_code.is_some_and(|code| code.len() > 100) {
             return Err(JobError::Invalid);
         }
-        let transaction = self.database.begin().await?;
+        let transaction = self.lock_claim(claim).await?;
         let database_now = database_time(&transaction).await?;
         let finished_at = (next_state != JobState::Pending).then_some(database_now);
         let updated = job::Entity::update_many()
@@ -337,6 +372,7 @@ impl PostgresQueue {
             .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
         job_attempt::Entity::update_many()
@@ -354,7 +390,8 @@ impl PostgresQueue {
         if !(1..=86400).contains(&seconds) {
             return Err(JobError::Invalid);
         }
-        let now = database_time(&self.database).await?;
+        let transaction = self.lock_claim(claim).await?;
+        let now = database_time(&transaction).await?;
         let updated = job::Entity::update_many()
             .col_expr(
                 job::Column::AvailableAt,
@@ -364,11 +401,13 @@ impl PostgresQueue {
                     .into(),
             )
             .filter(valid_claim(claim))
-            .exec(&self.database)
+            .exec(&transaction)
             .await?;
         if updated.rows_affected != 1 {
+            transaction.rollback().await?;
             return Err(JobError::LeaseLost);
         }
+        transaction.commit().await?;
         Ok(())
     }
 

@@ -5,11 +5,27 @@ removes the domain change and job together. Job payloads are typed at the owning
 handler and bounded at 16 KiB. Authentication mail jobs carry only a delivery UUID.
 Do not put credentials or bodies in queue metadata or tracing fields.
 
-Workers claim ready rows with PostgreSQL row locks and SKIP LOCKED. Every attempt
-has a new UUIDv7 claim token and a history row. Heartbeat and completion require
-the current token, running state, and a live lease. A stale worker cannot overwrite
-a replacement's result. Database time governs lease authority. A corresponding
-Tokio monotonic deadline bounds the complete handler/heartbeat operation.
+Workers claim ready rows with PostgreSQL row locks and SKIP LOCKED. The
+`jobs_queue_unfinished` index orders unfinished rows by queue, availability
+time and UUID. The claim query uses `finished_at IS NULL` to match that index.
+The table requires a lease only for running jobs. The query compares
+`COALESCE(lease_until, available_at)` to database time. A provider delay
+can defer a retry. It cannot delay recovery of an expired lease.
+Locked rows do not block the next eligible job.
+
+Every attempt has a new UUIDv7 claim token and a history row. Heartbeat and
+completion require the current token, running state, and a live lease.
+A stale worker cannot overwrite a replacement's result. Database time governs
+lease authority. A Tokio monotonic deadline bounds the handler and heartbeat.
+
+Renewal, retry deferral, and completion skip expired claims before locking.
+Each write rechecks the lease after it acquires the lock. A lock wait can
+outlast a valid lease. If the write loses its lease, the transaction finishes
+rollback before returning so another worker can recover the job.
+The worker polls the handler while a renewal waits for a database connection.
+Renewal starts one third into each lease. A local monotonic timer stops the
+handler at the last confirmed lease deadline if renewal stalls. PostgreSQL
+still checks authority on every write.
 
 Workers claim ready work immediately while execution slots are available and
 refill capacity as running jobs finish. `WORKER_POLL_MILLISECONDS` defaults to

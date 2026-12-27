@@ -33,13 +33,13 @@ retry, and attempt-history implementation as ordinary workers.
 | `src/bin/` | environment, process tracing, executable lifecycle | bootstrap and runtime |
 | `src/maintenance.rs` | bounded cross-domain cleanup coordination and periodic maintenance registration | owning services and jobs |
 | `crates/application/src/identity/` | accounts, credentials, sessions, authentication flows | auth-core, jobs, mail, SeaORM |
-| `crates/application/src/organizations/` | minimal organizations and scoped memberships | authorization, SeaORM |
+| `crates/application/src/organizations/` | minimal organizations and scoped memberships | identity, authorization, profile job registration, SeaORM |
 | `crates/application/src/api_access/` | organization-owned clients, hashed API keys, strict shared allocations, admission history | identity and organization services, SeaORM |
 | `crates/application/src/files/` | original attachment metadata, quota, lifecycle, S3 transport, derived filename search | organization service, AWS S3 SDK, Meilisearch REST, SeaORM, jobs |
 | `crates/application/src/posts/` | organization posts, single-level comments, attachment links, post search | identity, organizations, files, notifications, authorization, SeaORM, jobs |
 | `crates/application/src/profiles/` | account profiles and organization-scoped user discovery | identity, organizations, search, SeaORM, jobs |
 | `crates/application/src/notifications/` | durable comment inbox, preferences, session-bound devices, optional FCM delivery | identity, owning content facts, SeaORM, jobs, Google ADC |
-| `crates/application/src/search/` | bounded Meilisearch HTTP/task transport | reqwest; domain modules own documents and eligibility |
+| `crates/application/src/search/` | Meilisearch transport, authorized result ordering, and bounded repair selection | reqwest, SeaORM, jobs |
 | `crates/application/src/authorization/` | validated Cedar policies and decisions | Cedar |
 | `crates/jobs/` | durable registration, leases, retries, attempt history | SeaORM, Tokio |
 | `crates/mail/` | MJML/Minijinja rendering and SMTP | lettre, mrml, minijinja |
@@ -75,8 +75,15 @@ Migration history and development/test tools do not belong in request handling.
 API, worker, and management are binaries of the same assembled application.
 Separate process deployment does not require separate service crates.
 
-`bootstrap(settings)` prepares dependencies. `build_router(app, http_settings)`
-only constructs the production router.
+Bootstrap passes the database pool and the shared authorization policy to the
+services that need them. Identity owns the account lock, session recheck and
+audit functions. Other domains call these functions with their transaction.
+They do not need a copy of the identity service or its settings. Notifications
+receive the key set for device tokens directly.
+
+`bootstrap(settings)` discovers configured OIDC providers for the API.
+`bootstrap_background(settings)` skips discovery for jobs and commands.
+`build_router(app, http_settings)` only constructs the production router.
 `serve(listener, router, shutdown, drain_timeout)` owns listening and shutdown.
 Tests use these same functions. Router construction must
 not start a listener, consumer, scheduler, or detached task.

@@ -1,36 +1,41 @@
 use super::{ProfileSummary, SaveProfile, entities::profile, repository, validation};
 use crate::{
     ApplicationError, ApplicationResult,
+    authorization::Authorization,
     database::database_time,
-    identity::{AuthenticatedSession, IdentityService},
+    identity::{AuthenticatedSession, lock_authenticated_account},
     organizations::OrganizationService,
     pagination::{ChronologicalPageRequest, ChronologicalPosition, Page},
     search::{SearchIndex, SearchSettings},
 };
 use jobs::TraceContext;
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, IntoActiveModel, QueryFilter, QueryOrder, QuerySelect, Set,
-    TransactionTrait,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, IntoActiveModel, QueryFilter, QueryOrder,
+    QuerySelect, Set, TransactionTrait,
 };
+use std::sync::Arc;
 use uuid::Uuid;
 
 pub const PROFILE_SEARCH_JOB: &str = "profiles.search";
 
 #[derive(Clone)]
 pub struct ProfileService {
-    pub(super) identity: IdentityService,
+    pub(super) database: DatabaseConnection,
+    pub(super) authorization: Arc<Authorization>,
     pub(super) organizations: OrganizationService,
     pub(super) search: Option<SearchIndex>,
 }
 
 impl ProfileService {
     pub fn new(
-        identity: IdentityService,
+        database: DatabaseConnection,
+        authorization: Arc<Authorization>,
         organizations: OrganizationService,
         settings: Option<SearchSettings>,
     ) -> ApplicationResult<Self> {
         Ok(Self {
-            identity,
+            database,
+            authorization,
             organizations,
             search: settings.map(SearchIndex::new).transpose()?,
         })
@@ -40,10 +45,8 @@ impl ProfileService {
         &self,
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<ProfileSummary> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let profile = repository::for_account(&transaction, actor.account_id())
             .await?
             .ok_or(ApplicationError::NotFound)?;
@@ -63,10 +66,8 @@ impl ProfileService {
         if input.expected_version < 0 {
             return Err(ApplicationError::InvalidInput("invalid profile version"));
         }
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let now = database_time(&transaction).await?;
         let profile = match repository::for_account(&transaction, actor.account_id()).await? {
             Some(current) if current.version == input.expected_version => {
@@ -110,9 +111,9 @@ impl ProfileService {
         organization_id: Uuid,
         account_id: Uuid,
     ) -> ApplicationResult<ProfileSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let profile = repository::visible_in_organization(organization_id)
             .filter(profile::Column::AccountId.eq(account_id))
@@ -132,9 +133,9 @@ impl ProfileService {
     ) -> ApplicationResult<Page<ProfileSummary>> {
         let scope = format!("users:{organization_id}:{}", actor.account_id());
         let page = ChronologicalPageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let rows = repository::visible_in_organization(organization_id)
             .filter(page.condition(

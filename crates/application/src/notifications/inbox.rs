@@ -2,7 +2,7 @@ use super::{NotificationService, NotificationSummary, entities::notification, re
 use crate::{
     ApplicationError, ApplicationResult,
     database::database_time,
-    identity::AuthenticatedSession,
+    identity::{AuthenticatedSession, lock_authenticated_account},
     pagination::{ChronologicalPageRequest, ChronologicalPosition, Page},
 };
 use sea_orm::{
@@ -20,10 +20,8 @@ impl NotificationService {
     ) -> ApplicationResult<Page<NotificationSummary>> {
         let scope = format!("notifications:{}", actor.account_id());
         let page = ChronologicalPageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let rows = repository::visible(actor.account_id())
             .filter(page.condition(
                 (notification::Entity, notification::Column::CreatedAt),
@@ -50,10 +48,8 @@ impl NotificationService {
         actor: &AuthenticatedSession,
         notification_id: Uuid,
     ) -> ApplicationResult<NotificationSummary> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let row = repository::visible(actor.account_id())
             .filter(notification::Column::Id.eq(notification_id))
             .one(&transaction)
@@ -64,10 +60,8 @@ impl NotificationService {
     }
 
     pub async fn unread_count(&self, actor: &AuthenticatedSession) -> ApplicationResult<u64> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let count = repository::visible(actor.account_id())
             .filter(notification::Column::ReadAt.is_null())
             .count(&transaction)
@@ -81,10 +75,8 @@ impl NotificationService {
         actor: &AuthenticatedSession,
         notification_id: Uuid,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let row = repository::visible(actor.account_id())
             .filter(notification::Column::Id.eq(notification_id))
             .one(&transaction)
@@ -107,10 +99,8 @@ impl NotificationService {
     }
 
     pub async fn mark_read_batch(&self, actor: &AuthenticatedSession) -> ApplicationResult<u64> {
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let selected = repository::visible(actor.account_id())
             .select_only()
             .column(notification::Column::Id)

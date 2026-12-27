@@ -35,17 +35,17 @@ impl FileService {
     }
 
     async fn remove_original(&self, file_id: Uuid) -> ApplicationResult<()> {
-        let Some(snapshot) = repository::find(&self.identity.database, file_id).await? else {
+        let Some(snapshot) = repository::find(&self.database, file_id).await? else {
             return Ok(());
         };
         if !matches!(snapshot.state, FileState::Deleting | FileState::Deleted) {
             return Ok(());
         }
-        let deletion_started_at = database_time(&self.identity.database).await?;
+        let deletion_started_at = database_time(&self.database).await?;
         self.require_storage()?
             .delete_original(&snapshot.object_key)
             .await?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let Some(current) = repository::lock(&transaction, file_id).await? else {
             return Ok(());
         };
@@ -77,11 +77,11 @@ impl FileService {
             .as_ref()
             .ok_or(ApplicationError::IntegrationUnavailable)?;
         for _ in 0..3 {
-            let Some(snapshot) = repository::find(&self.identity.database, file_id).await? else {
+            let Some(snapshot) = repository::find(&self.database, file_id).await? else {
                 return Ok(());
             };
             search.synchronize(&snapshot).await?;
-            let transaction = self.identity.database.begin().await?;
+            let transaction = self.database.begin().await?;
             let now = database_time(&transaction).await?;
             let current = repository::record_search_reconciliation(
                 &transaction,
@@ -102,7 +102,7 @@ impl FileService {
         if self.storage.is_none() {
             return Ok(0);
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let now = database_time(&transaction).await?;
         let purge = file::Entity::find()
             .select_only()
@@ -198,22 +198,21 @@ impl FileService {
         if self.search.is_none() {
             return Ok(0);
         }
-        let transaction = self.identity.database.begin().await?;
-        let candidates = file::Entity::find()
-            .order_by_with_nulls(
-                file::Column::SearchReconciledAt,
-                Order::Asc,
-                NullOrdering::First,
-            )
-            .order_by_asc(file::Column::Id)
-            .limit(100)
-            .all(&transaction)
-            .await?;
-        for candidate in &candidates {
-            self.enqueue_search(&transaction, candidate.id, TraceContext::default())
+        let transaction = self.database.begin().await?;
+        let targets = crate::search::repair_targets::<file::Entity>(
+            &transaction,
+            FILE_SEARCH_JOB,
+            "file_id",
+            file::Column::Id,
+            file::Column::SearchReconciledAt,
+            file::Column::Id,
+        )
+        .await?;
+        for &id in &targets {
+            self.enqueue_search(&transaction, id, TraceContext::default())
                 .await?;
         }
         transaction.commit().await?;
-        Ok(candidates.len() as u64)
+        Ok(targets.len() as u64)
     }
 }

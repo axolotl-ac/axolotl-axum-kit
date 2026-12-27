@@ -63,6 +63,38 @@ impl TestDatabase {
         })
     }
 
+    /// Synchronize a race with actual lock waits in this isolated database.
+    pub async fn wait_for_blocked_queries(&self, pattern: &str, count: i64) -> Result<()> {
+        use sea_orm::{
+            ExprTrait,
+            sea_query::{Alias, Expr, Func, Query},
+        };
+        let query = Query::select()
+            .expr_as(Func::count(Expr::col(Alias::new("pid"))), "waiting")
+            .from(Alias::new("pg_stat_activity"))
+            .and_where(Expr::col(Alias::new("datname")).eq(Func::cust("current_database")))
+            .and_where(Expr::col(Alias::new("wait_event_type")).eq("Lock"))
+            .and_where(Expr::col(Alias::new("state")).eq("active"))
+            .and_where(Expr::col(Alias::new("query")).like(pattern))
+            .to_owned();
+        tokio::time::timeout(Duration::from_secs(10), async {
+            loop {
+                let waiting: i64 = self
+                    .connection
+                    .query_one(&query)
+                    .await?
+                    .context("lock wait count missing")?
+                    .try_get("", "waiting")?;
+                if waiting >= count {
+                    return Ok(());
+                }
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        })
+        .await
+        .with_context(|| format!("expected {count} blocked queries matching {pattern}"))?
+    }
+
     pub async fn finish(self) -> Result<()> {
         self.connection.close().await?;
         self.administration

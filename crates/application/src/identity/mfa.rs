@@ -1,6 +1,7 @@
 use super::{
     AuthenticatedSession, IdentityService, SessionCredentials,
     entities::account,
+    lock_authenticated_account,
     repository::{accounts, challenges, security},
 };
 use crate::{
@@ -33,9 +34,8 @@ impl IdentityService {
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<TotpEnrollment> {
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         if account.totp_secret.is_some() {
             return Err(ApplicationError::Conflict);
         }
@@ -80,9 +80,8 @@ impl IdentityService {
         )
         .await?;
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         let challenge = challenges::find_valid(
             &transaction,
             &hash_token(token),
@@ -173,9 +172,8 @@ impl IdentityService {
         )
         .await?;
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         if account.administrator {
             return Err(ApplicationError::Forbidden);
         }
@@ -208,9 +206,8 @@ impl IdentityService {
         )
         .await?;
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         self.consume_mfa_proof(&transaction, &account, proof)
             .await?;
         let recovery_codes = self.create_recovery_codes(&transaction, account.id).await?;

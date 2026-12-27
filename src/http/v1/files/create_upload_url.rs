@@ -8,7 +8,7 @@ use axum::{Json, extract::State};
 use jobs::TraceContext;
 use uuid::Uuid;
 
-#[utoipa::path(post, path="/api/v1/organizations/{organization_id}/files/{file_id}/upload-url", tag="Files", security(("cookieAuth"=[]),("bearerAuth"=[])), params(("organization_id"=Uuid,Path),("file_id"=Uuid,Path)), responses((status=200,body=PresignedTransferOutput),(status=403),(status=404),(status=409),(status=503)))]
+#[utoipa::path(post, path="/api/v1/organizations/{organization_id}/files/{file_id}/upload-url", tag="Files", security(("cookieAuth"=[]),("bearerAuth"=[])), params(("organization_id"=Uuid,Path),("file_id"=Uuid,Path)), responses((status=200,body=PresignedTransferOutput)))]
 pub async fn create_upload_url(
     State(state): State<HttpState>,
     Session(actor): Session,

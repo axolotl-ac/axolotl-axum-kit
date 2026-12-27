@@ -61,6 +61,7 @@ pub struct PostOutput {
     pub version: i64,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    /// IDs of ready files in ascending UUID order.
     pub attachment_ids: Vec<Uuid>,
 }
 impl From<PostSummary> for PostOutput {

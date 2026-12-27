@@ -82,7 +82,11 @@ async fn caller_transaction_rolls_back_domain_and_job_together() -> anyhow::Resu
     let database = TestDatabase::create().await?;
     let identity = database.identity_service().await?;
     let (actor, _) = database.verified_account(&identity).await?;
-    let organizations = OrganizationService::new(identity);
+    let organizations = OrganizationService::new(
+        database.connection.clone(),
+        std::sync::Arc::new(application::authorization::Authorization::new()?),
+        false,
+    );
     let transaction = database.connection.begin().await?;
     organizations
         .create_organization_in_transaction(&transaction, &actor, "Rolled back".into())
@@ -108,10 +112,88 @@ async fn caller_transaction_rolls_back_domain_and_job_together() -> anyhow::Resu
 
 #[tokio::test]
 #[ignore = "requires PostgreSQL; run just test-db"]
+async fn short_idle_sessions_renew_on_activity_and_stop_at_absolute_expiry() -> anyhow::Result<()> {
+    use application::{authorization::Authorization, identity::IdentityService};
+    use chrono::Duration;
+    use sea_orm::{ColumnTrait, QueryFilter, sea_query::Expr};
+    use std::sync::Arc;
+
+    let database = TestDatabase::create().await?;
+    let mut settings = test_support::identity_settings()?;
+    settings.session_idle_seconds = 60;
+    let identity = IdentityService::new(
+        database.connection.clone(),
+        settings,
+        Arc::new(Authorization::new()?),
+    )
+    .await?;
+    let (actor, credentials) = database.verified_account(&identity).await?;
+    let id = actor.session_id();
+    let read = || session::Entity::find_by_id(id).one(&database.connection);
+    let baseline = read().await?.unwrap().last_seen_at;
+    let absolute = baseline + Duration::seconds(50);
+    // Model a request 20 seconds into the minimum idle window.
+    session::Entity::update_many()
+        .col_expr(
+            session::Column::LastSeenAt,
+            Expr::value(baseline - Duration::seconds(20)),
+        )
+        .col_expr(
+            session::Column::IdleExpiresAt,
+            Expr::value(baseline + Duration::seconds(40)),
+        )
+        .col_expr(session::Column::ExpiresAt, Expr::value(absolute))
+        .filter(session::Column::Id.eq(id))
+        .exec(&database.connection)
+        .await?;
+    identity.authenticate_session(&credentials.token).await?;
+    let renewed = read().await?.unwrap();
+    assert!(renewed.last_seen_at >= baseline);
+    assert_eq!(renewed.idle_expires_at, absolute);
+    assert_eq!(renewed.expires_at, absolute);
+
+    // A cleanup or expiry change can win the race with the renewal update.
+    let expiry = database.connection.begin().await?;
+    session::Entity::update_many()
+        .col_expr(session::Column::IdleExpiresAt, Expr::value(baseline))
+        .filter(session::Column::Id.eq(id))
+        .exec(&expiry)
+        .await?;
+    let release = async {
+        let waiting = database.wait_for_blocked_queries("%sessions%", 1).await;
+        expiry.commit().await?;
+        waiting
+    };
+    let (authentication, synchronized) =
+        tokio::join!(identity.authenticate_session(&credentials.token), release);
+    synchronized?;
+    assert!(matches!(
+        authentication,
+        Err(ApplicationError::Unauthenticated)
+    ));
+    assert_eq!(read().await?.unwrap().idle_expires_at, baseline);
+    database.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL; run just test-db"]
+async fn ordinary_idle_windows_still_throttle_activity_writes() -> anyhow::Result<()> {
+    let database = TestDatabase::create().await?;
+    let identity = database.identity_service().await?;
+    let (actor, credentials) = database.verified_account(&identity).await?;
+    let read = || session::Entity::find_by_id(actor.session_id()).one(&database.connection);
+    let original = read().await?.unwrap();
+    identity.authenticate_session(&credentials.token).await?;
+    assert_eq!(read().await?.unwrap(), original);
+    database.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL; run just test-db"]
 async fn authentication_cleanup_preserves_a_concurrent_idle_extension() -> anyhow::Result<()> {
     use sea_orm::{
-        ColumnTrait, ConnectionTrait, ExprTrait, QueryFilter, QuerySelect,
-        sea_query::{Alias, Expr, Func, Query},
+        ColumnTrait, ConnectionTrait, QueryFilter, QuerySelect,
+        sea_query::{Expr, Func, Query},
     };
 
     async fn database_time(
@@ -168,31 +250,7 @@ async fn authentication_cleanup_preserves_a_concurrent_idle_extension() -> anyho
     let cleanup_identity = identity.clone();
     let cleanup =
         tokio::spawn(async move { cleanup_identity.cleanup_expired_authentication().await });
-    // This isolated database has one blocked writer: cleanup waiting on the idle extension.
-    tokio::time::timeout(std::time::Duration::from_secs(5), async {
-        loop {
-            let waiting = database
-                .connection
-                .query_one(
-                    &Query::select()
-                        .expr_as(Func::count(Expr::col(Alias::new("pid"))), "waiting")
-                        .from(Alias::new("pg_stat_activity"))
-                        .and_where(
-                            Expr::col(Alias::new("datname")).eq(Func::cust("current_database")),
-                        )
-                        .and_where(Expr::col(Alias::new("wait_event_type")).eq("Lock"))
-                        .to_owned(),
-                )
-                .await?
-                .unwrap()
-                .try_get::<i64>("", "waiting")?;
-            if waiting > 0 {
-                return anyhow::Ok(());
-            }
-            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        }
-    })
-    .await??;
+    database.wait_for_blocked_queries("%sessions%", 1).await?;
     extension.commit().await?;
     assert_eq!(cleanup.await??, 1);
     identity.authenticate_session(&credentials.token).await?;

@@ -1,10 +1,10 @@
-use kit::{bootstrap::bootstrap, config::Settings, observability};
+use kit::{bootstrap::bootstrap_background, config::Settings, observability};
 
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let settings = Settings::from_environment()?;
     let _telemetry = observability::initialize(&settings.observability)?;
-    let app = bootstrap(&settings).await?;
+    let app = bootstrap_background(&settings).await?;
     let arguments: Vec<_> = std::env::args().skip(1).collect();
     let result = match arguments.as_slice() {
         [command] if command == "cleanup" => {

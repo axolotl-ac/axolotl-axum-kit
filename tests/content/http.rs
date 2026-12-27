@@ -102,35 +102,8 @@ async fn external_posts_read_only_published_scope_and_charge_shared_quotas() -> 
         .await?;
     f.post(&f.owner, "Partner secret", PostPublication::Draft)
         .await?;
-    let client = f
-        .app
-        .api_access
-        .create_client(
-            &f.owner,
-            f.organization_id,
-            "Partner".into(),
-            vec![application::api_access::ApiScope::PostsRead],
-            TraceContext::default(),
-        )
-        .await?;
-    f.app
-        .api_access
-        .set_quota_by_operator(client.id, 2, 10, TraceContext::default())
-        .await?;
-    let key = f
-        .app
-        .api_access
-        .issue_key(
-            &f.owner,
-            f.organization_id,
-            client.id,
-            "Primary".into(),
-            1,
-            TraceContext::default(),
-        )
-        .await?;
     let server = f.server();
-    let credential = format!("Bearer {}", key.credential.expose());
+    let credential = posts_credential(&f).await?;
     let response = server
         .get("/api/v1/external/posts")
         .add_header(header::AUTHORIZATION, &credential)
@@ -169,4 +142,35 @@ async fn external_posts_read_only_published_scope_and_charge_shared_quotas() -> 
         .await
         .assert_status(StatusCode::TOO_MANY_REQUESTS);
     f.finish().await
+}
+
+pub(super) async fn posts_credential(f: &Fixture) -> anyhow::Result<String> {
+    let client = f
+        .app
+        .api_access
+        .create_client(
+            &f.owner,
+            f.organization_id,
+            "Partner".into(),
+            vec![application::api_access::ApiScope::PostsRead],
+            TraceContext::default(),
+        )
+        .await?;
+    f.app
+        .api_access
+        .set_quota_by_operator(client.id, 2, 10, TraceContext::default())
+        .await?;
+    let key = f
+        .app
+        .api_access
+        .issue_key(
+            &f.owner,
+            f.organization_id,
+            client.id,
+            "Primary".into(),
+            1,
+            TraceContext::default(),
+        )
+        .await?;
+    Ok(format!("Bearer {}", key.credential.expose()))
 }

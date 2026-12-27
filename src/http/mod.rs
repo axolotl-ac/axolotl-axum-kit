@@ -56,6 +56,7 @@ pub fn build_router(app: Application, settings: HttpSettings) -> Router {
             header::ACCEPT_RANGES,
             header::CONTENT_DISPOSITION,
             header::ETAG,
+            header::RETRY_AFTER,
         ]);
     let state = HttpState {
         app,
@@ -71,6 +72,11 @@ pub fn build_router(app: Application, settings: HttpSettings) -> Router {
         )
         .nest("/api/v1", v1::routes())
         .layer(DefaultBodyLimit::max(16_384))
+        .layer(axum::middleware::from_fn_with_state(
+            state.clone(),
+            middleware::limit_requests,
+        ))
+        // Apply CORS to early errors and keep request IDs on preflight responses.
         .layer(cors)
         .layer(axum::middleware::from_fn_with_state(
             state.clone(),

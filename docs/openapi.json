@@ -916,7 +916,7 @@
         "additionalProperties": false,
         "properties": {
           "name": {
-            "description": "Trimmed name must contain 1 to 100 Unicode characters.",
+            "description": "Trim the name to 1–100 Unicode characters. Control characters are invalid.",
             "type": "string"
           }
         },
@@ -1013,6 +1013,7 @@
       "PostOutput": {
         "properties": {
           "attachment_ids": {
+            "description": "IDs of ready files in ascending UUID order.",
             "items": {
               "format": "uuid",
               "type": "string"
@@ -1448,7 +1449,7 @@
             "type": "integer"
           },
           "name": {
-            "description": "Trimmed name must contain 1 to 100 Unicode characters.",
+            "description": "Trim the name to 1–100 Unicode characters. Control characters are invalid.",
             "type": "string"
           }
         },
@@ -1696,7 +1697,9 @@
       "delete": {
         "operationId": "deactivate_account",
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -1820,7 +1823,8 @@
                   "$ref": "#/components/schemas/AccountOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -1950,7 +1954,8 @@
                   "type": "array"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -2087,7 +2092,8 @@
                   "$ref": "#/components/schemas/OidcRedirectOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -2218,7 +2224,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -2344,7 +2352,8 @@
                   "$ref": "#/components/schemas/NotificationPreferencesOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -2479,7 +2488,8 @@
                   "$ref": "#/components/schemas/NotificationPreferencesOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -2609,7 +2619,9 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -2739,7 +2751,9 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -2866,7 +2880,8 @@
                   "$ref": "#/components/schemas/ProfileOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3001,7 +3016,8 @@
                   "$ref": "#/components/schemas/ProfileOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3128,7 +3144,8 @@
                   "$ref": "#/components/schemas/PushDeviceListOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3263,7 +3280,8 @@
                   "$ref": "#/components/schemas/PushDeviceOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3394,7 +3412,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -3530,7 +3550,8 @@
                   "$ref": "#/components/schemas/RecoveryCodesOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3660,7 +3681,9 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -3784,7 +3807,8 @@
                   "$ref": "#/components/schemas/TotpEnrollmentOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -3921,7 +3945,8 @@
                   "$ref": "#/components/schemas/RecoveryCodesOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4042,41 +4067,32 @@
         "operationId": "list_mail_deliveries",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "account_id",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "uuid",
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -4088,7 +4104,8 @@
                   "$ref": "#/components/schemas/MailDeliveryPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4227,7 +4244,8 @@
                   "$ref": "#/components/schemas/MailDeliveryOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4365,7 +4383,8 @@
                   "$ref": "#/components/schemas/LoginOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4494,7 +4513,8 @@
                   "$ref": "#/components/schemas/LoginOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4623,7 +4643,8 @@
                   "$ref": "#/components/schemas/OidcRedirectOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -4744,7 +4765,7 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "state",
             "required": true,
             "schema": {
@@ -4752,36 +4773,27 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "code",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "error",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "iss",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -4793,9 +4805,12 @@
                   "$ref": "#/components/schemas/LoginOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -4923,7 +4938,8 @@
                   "$ref": "#/components/schemas/NativeOidcFlowOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -5062,7 +5078,8 @@
                   "$ref": "#/components/schemas/LoginOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -5192,7 +5209,8 @@
                   "$ref": "#/components/schemas/AcceptedOutput"
                 }
               }
-            }
+            },
+            "description": "Accepted"
           },
           "400": {
             "content": {
@@ -5314,7 +5332,9 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -5442,7 +5462,8 @@
                   "$ref": "#/components/schemas/AcceptedOutput"
                 }
               }
-            }
+            },
+            "description": "Accepted"
           },
           "400": {
             "content": {
@@ -5571,7 +5592,8 @@
                   "$ref": "#/components/schemas/AcceptedOutput"
                 }
               }
-            }
+            },
+            "description": "Accepted"
           },
           "400": {
             "content": {
@@ -5693,7 +5715,9 @@
           "required": true
         },
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -5812,6 +5836,7 @@
                 }
               }
             },
+            "description": "OK",
             "headers": {
               "X-Quota-Limit": {
                 "description": "Per-client UTC calendar-month allowance",
@@ -5973,29 +5998,23 @@
         "operationId": "external_posts",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -6007,7 +6026,8 @@
                   "$ref": "#/components/schemas/PostPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6125,29 +6145,23 @@
         "operationId": "list_notifications",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -6159,7 +6173,8 @@
                   "$ref": "#/components/schemas/NotificationPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6286,7 +6301,8 @@
                   "$ref": "#/components/schemas/ReadBatchOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6413,7 +6429,8 @@
                   "$ref": "#/components/schemas/UnreadOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6551,7 +6568,8 @@
                   "$ref": "#/components/schemas/NotificationOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6682,7 +6700,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -6802,29 +6822,23 @@
         "operationId": "list_organizations",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -6836,7 +6850,8 @@
                   "$ref": "#/components/schemas/OrganizationPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -6971,7 +6986,8 @@
                   "$ref": "#/components/schemas/OrganizationOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -7109,7 +7125,8 @@
                   "$ref": "#/components/schemas/OrganizationOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -7255,7 +7272,8 @@
                   "$ref": "#/components/schemas/OrganizationOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -7385,29 +7403,23 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -7419,7 +7431,8 @@
                   "$ref": "#/components/schemas/ApiClientPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -7565,7 +7578,8 @@
                   "$ref": "#/components/schemas/ApiClientOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -7705,7 +7719,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -7849,7 +7865,8 @@
                   "$ref": "#/components/schemas/ApiClientOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -8004,7 +8021,8 @@
                   "$ref": "#/components/schemas/ApiClientOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -8143,29 +8161,23 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -8177,7 +8189,8 @@
                   "$ref": "#/components/schemas/ApiKeyPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -8332,7 +8345,8 @@
                   "$ref": "#/components/schemas/IssuedApiKeyOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -8481,7 +8495,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -8610,29 +8626,23 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -8644,7 +8654,8 @@
                   "$ref": "#/components/schemas/FilePageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -8790,7 +8801,8 @@
                   "$ref": "#/components/schemas/FileOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -8938,7 +8950,8 @@
                   "$ref": "#/components/schemas/FileSearchOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -9078,7 +9091,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -9222,7 +9237,8 @@
                   "$ref": "#/components/schemas/FileOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -9369,9 +9385,19 @@
                   "$ref": "#/components/schemas/FileOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
-          "400": {},
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Invalid input"
+          },
           "401": {
             "content": {
               "application/json": {
@@ -9382,8 +9408,26 @@
             },
             "description": "Authentication required"
           },
-          "403": {},
-          "404": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Access denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "408": {
             "content": {
               "application/json": {
@@ -9394,7 +9438,16 @@
             },
             "description": "Request deadline elapsed"
           },
-          "409": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Conflicting state"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -9425,7 +9478,16 @@
             },
             "description": "Internal error"
           },
-          "503": {}
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          }
         },
         "security": [
           {
@@ -9481,7 +9543,8 @@
                   "$ref": "#/components/schemas/PresignedTransferOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -9513,7 +9576,16 @@
             },
             "description": "Access denied"
           },
-          "404": {},
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "408": {
             "content": {
               "application/json": {
@@ -9564,7 +9636,16 @@
             },
             "description": "Internal error"
           },
-          "503": {}
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          }
         },
         "security": [
           {
@@ -9610,7 +9691,8 @@
                   "$ref": "#/components/schemas/PresignedTransferOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -9632,8 +9714,26 @@
             },
             "description": "Authentication required"
           },
-          "403": {},
-          "404": {},
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Access denied"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Resource not found"
+          },
           "408": {
             "content": {
               "application/json": {
@@ -9644,7 +9744,16 @@
             },
             "description": "Request deadline elapsed"
           },
-          "409": {},
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Conflicting state"
+          },
           "413": {
             "content": {
               "application/json": {
@@ -9675,7 +9784,16 @@
             },
             "description": "Internal error"
           },
-          "503": {}
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOutput"
+                }
+              }
+            },
+            "description": "Service unavailable"
+          }
         },
         "security": [
           {
@@ -9714,7 +9832,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -9851,7 +9971,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -9980,42 +10102,29 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "state",
-            "required": true,
+            "required": false,
             "schema": {
-              "oneOf": [
-                {
-                  "$ref": "#/components/schemas/PostStateInput"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "$ref": "#/components/schemas/PostStateInput"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -10027,7 +10136,8 @@
                   "$ref": "#/components/schemas/PostPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -10173,7 +10283,8 @@
                   "$ref": "#/components/schemas/PostOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -10303,7 +10414,7 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "q",
             "required": true,
             "schema": {
@@ -10311,27 +10422,21 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "page",
-            "required": true,
+            "required": false,
             "schema": {
               "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "per_page",
-            "required": true,
+            "required": false,
             "schema": {
               "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -10343,7 +10448,8 @@
                   "$ref": "#/components/schemas/PostSearchOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -10482,7 +10588,7 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "expected_version",
             "required": true,
             "schema": {
@@ -10492,7 +10598,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -10636,7 +10744,8 @@
                   "$ref": "#/components/schemas/PostOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -10791,7 +10900,8 @@
                   "$ref": "#/components/schemas/PostOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -10930,29 +11040,23 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -10964,7 +11068,8 @@
                   "$ref": "#/components/schemas/CommentPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -11119,7 +11224,8 @@
                   "$ref": "#/components/schemas/CommentOutput"
                 }
               }
-            }
+            },
+            "description": "Created"
           },
           "400": {
             "content": {
@@ -11267,7 +11373,7 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "expected_version",
             "required": true,
             "schema": {
@@ -11277,7 +11383,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -11406,29 +11514,23 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -11440,7 +11542,8 @@
                   "$ref": "#/components/schemas/ProfilePageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -11570,7 +11673,7 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "q",
             "required": true,
             "schema": {
@@ -11578,27 +11681,21 @@
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "page",
-            "required": true,
+            "required": false,
             "schema": {
               "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "per_page",
-            "required": true,
+            "required": false,
             "schema": {
               "minimum": 0,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           }
         ],
@@ -11610,7 +11707,8 @@
                   "$ref": "#/components/schemas/ProfileSearchOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -11757,7 +11855,8 @@
                   "$ref": "#/components/schemas/ProfileOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -11877,7 +11976,9 @@
       "delete": {
         "operationId": "revoke_all_sessions",
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {
@@ -11995,29 +12096,23 @@
         "operationId": "list_sessions",
         "parameters": [
           {
-            "in": "path",
+            "in": "query",
             "name": "limit",
-            "required": true,
+            "required": false,
             "schema": {
               "format": "int64",
               "maximum": 100,
               "minimum": 1,
-              "type": [
-                "integer",
-                "null"
-              ]
+              "type": "integer"
             }
           },
           {
-            "in": "path",
+            "in": "query",
             "name": "cursor",
-            "required": true,
+            "required": false,
             "schema": {
               "maxLength": 512,
-              "type": [
-                "string",
-                "null"
-              ]
+              "type": "string"
             }
           }
         ],
@@ -12029,7 +12124,8 @@
                   "$ref": "#/components/schemas/SessionPageOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -12156,7 +12252,8 @@
                   "$ref": "#/components/schemas/LoginOutput"
                 }
               }
-            }
+            },
+            "description": "OK"
           },
           "400": {
             "content": {
@@ -12287,7 +12384,9 @@
           }
         ],
         "responses": {
-          "204": {},
+          "204": {
+            "description": "No Content"
+          },
           "400": {
             "content": {
               "application/json": {

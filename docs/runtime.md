@@ -3,8 +3,10 @@
 `api`, `worker`, `maintenance`, `migration`, and `manage` are separate executables
 from one source workspace. The API owns the HTTP lifecycle. The worker runs jobs
 with bounded concurrency. Run migration and management commands explicitly.
-`bootstrap(settings)` assembles shared dependencies. `build_router` constructs
-the production router. `serve` accepts an existing listener, shutdown token, and
+`bootstrap(settings)` assembles API dependencies and discovers configured OIDC
+providers. `worker`, `maintenance`, and `manage` use `bootstrap_background`.
+They validate the same settings without contacting OIDC providers.
+`build_router` constructs the production router. `serve` accepts an existing listener, shutdown token, and
 explicit drain timeout.
 Tests can create multiple independent applications without modifying global
 environment or initializing global tracing.
@@ -15,8 +17,8 @@ PostgreSQL owns sessions, security versions, challenges, OAuth flows, rate limit
 organizations, external API clients/keys/usage budgets, job leases, and delivery
 state. API instances require no sticky routing. Add worker processes to increase
 concurrency. Database locks and fencing remain authoritative across them.
-In-process semaphores only bound local CPU/request capacity. Valkey, a broker,
-and provider credentials are not application startup dependencies. The k3s
+In-process semaphores only bound local CPU/request capacity. The application
+can start without Valkey, a broker, or any configured OIDC providers. The k3s
 gateways use Valkey for a separate broad IP limit before requests reach the API.
 
 Workers fill available execution slots without an inter-job delay. The
@@ -185,7 +187,11 @@ to profiles. Duplicate names fail configuration. Run
 integrations. `manage repair-search` and scheduled maintenance share
 one explicit coordinator and enqueue at most 100 rows per configured domain per
 run. They prioritize rows that have never been reconciled, then the least recently
-reconciled rows. Repeated repair eventually visits the current dataset.
+reconciled rows. Each scan skips IDs with pending or running indexing jobs
+before applying the batch limit. A transaction-level advisory lock lets only
+one repair scan per job kind run at a time. A competing scan returns zero.
+Ordinary edits still queue their own work, including edits during a repair.
+Membership changes queue profile updates only when profile search is enabled.
 Startup does not perform an implicit full rebuild.
 
 `FCM_ENABLED=false` is the default. The inbox and comment transactions work

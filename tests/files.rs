@@ -9,8 +9,8 @@ use anyhow::Context;
 use application::{
     ApplicationError,
     files::{
-        DownloadMethod, FileSettings, FileSummary, PresignedTransfer, ReserveFile, S3Settings,
-        SearchSettings, entities::file,
+        DownloadMethod, FileSettings, FileSummary, PresignedTransfer, ReserveFile, SearchSettings,
+        entities::file,
     },
     organizations::entities::membership,
 };
@@ -30,24 +30,13 @@ use test_support::TestDatabase;
 use uuid::Uuid;
 
 fn integration_settings() -> anyhow::Result<FileSettings> {
-    let endpoint: url::Url = std::env::var("TEST_S3_ENDPOINT")?.parse()?;
     let search: url::Url = std::env::var("TEST_MEILISEARCH_URL")?.parse()?;
-    for url in [&endpoint, &search] {
-        anyhow::ensure!(
-            matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
-            "file integration tests require loopback services"
-        );
-    }
+    anyhow::ensure!(
+        matches!(search.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
+        "search integration must be local"
+    );
     Ok(FileSettings {
-        storage: Some(S3Settings {
-            endpoint,
-            public_endpoint: None,
-            bucket: "kit-files".into(),
-            region: "us-east-1".into(),
-            access_key: application::config::SecretString::new("kit-local-access"),
-            secret_key: application::config::SecretString::new("kit-local-development-secret-only"),
-            allow_http: true,
-        }),
+        storage: Some(test_support::storage::settings()?),
         search: Some(SearchSettings {
             endpoint: search,
             api_key: application::config::SecretString::new(
@@ -192,7 +181,7 @@ fn s3_client(settings: &FileSettings) -> aws_sdk_s3::Client {
         aws_sdk_s3::Config::builder()
             .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
             .endpoint_url(storage.endpoint.as_str())
-            .region(aws_sdk_s3::config::Region::new("us-east-1"))
+            .region(aws_sdk_s3::config::Region::new(storage.region.clone()))
             .credentials_provider(aws_sdk_s3::config::Credentials::new(
                 storage.access_key.expose(),
                 storage.secret_key.expose(),
@@ -314,7 +303,7 @@ async fn zero_byte_reservations_are_rate_limited_and_old_confirmed_tombstones_ar
     let mut disabled_settings = settings.files.clone();
     disabled_settings.search = None;
     let search_disabled = application::files::FileService::new(
-        app.identity.clone(),
+        database.connection.clone(),
         app.organizations.clone(),
         disabled_settings,
     )?;

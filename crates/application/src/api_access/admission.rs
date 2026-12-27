@@ -63,7 +63,7 @@ impl ApiAccessService {
         trace: TraceContext,
     ) -> ApplicationResult<ApiAdmission> {
         let key_id = key_id(credential)?;
-        let snapshot = repository::find_key(&self.identity.database, key_id)
+        let snapshot = repository::find_key(&self.database, key_id)
             .await?
             .ok_or(ApplicationError::Unauthenticated)?;
         let presented_hash = hash_token(&format!("external API key v1:{credential}"));
@@ -73,7 +73,7 @@ impl ApiAccessService {
         {
             return Err(ApplicationError::Unauthenticated);
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let client = repository::lock_client(&transaction, snapshot.client_id)
             .await?
             .filter(|client| client.active)
@@ -148,7 +148,7 @@ impl ApiAccessService {
                 "invalid API usage retention",
             ));
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let removed = repository::cleanup_usage(
             &transaction,
             retention_days,

@@ -13,7 +13,12 @@ authentication under that account lock before sensitive operations. Organization
 mutations then lock the organization and check membership, policy, and version.
 Never reverse this order in another endpoint or worker.
 
-Canonical account and organization locks use `FOR NO KEY UPDATE`. They serialize
+Read-only organization operations lock the actor account first. They take
+`FOR SHARE` on the organization and on a post when a post lock is needed.
+Concurrent members can read together. Membership changes wait for readers.
+Use the write path from the start for mutations. Never upgrade a shared lock.
+
+Account locks and organization write locks use `FOR NO KEY UPDATE`. They serialize
 business mutations while allowing the `FOR KEY SHARE` existence checks taken by
 child foreign keys. File workers can therefore finish lifecycle updates while
 an authorized request holds its parent locks and waits for the file row. Using
@@ -65,8 +70,10 @@ order and repeats mutable checks using database time. Both request counters and
 one admission record commit together. A committed admission remains charged if
 response delivery subsequently fails. Human management locks account,
 organization, client, then key. External organization reads take no subsequent
-organization lock. See [API access](behavior/api-access.md) before adding external
-writes, organization deletion/suspension, or new billing semantics.
+organization lock. After admission, external post lists use one read-only
+`REPEATABLE READ` snapshot for posts and attachments. See
+[API access](behavior/api-access.md) before adding external writes,
+organization deletion or suspension, or new billing semantics.
 
 Content mutations lock actor account, organization, post, then comment or sorted
 attachment files as needed. The caller's transaction includes post revisions,

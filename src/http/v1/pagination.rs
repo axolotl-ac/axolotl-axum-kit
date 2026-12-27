@@ -5,6 +5,7 @@ use validator::Validate;
 
 #[derive(Deserialize, IntoParams, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct PaginationQuery {
     #[validate(range(min = 1, max = 100))]
     #[param(minimum = 1, maximum = 100)]
@@ -15,6 +16,7 @@ pub struct PaginationQuery {
 }
 #[derive(Deserialize, IntoParams, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct SearchQuery {
     #[validate(custom(function = "validation::search_query"))]
     pub q: String,
@@ -25,6 +27,7 @@ pub struct SearchQuery {
 }
 #[derive(Deserialize, IntoParams, ToSchema, Validate)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct VersionQuery {
     #[validate(range(min = 1))]
     pub expected_version: i64,

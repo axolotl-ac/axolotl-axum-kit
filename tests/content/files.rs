@@ -7,11 +7,16 @@ use application::{
         entities::{post, post_attachment},
     },
 };
+use axum::http::header;
 use jobs::TraceContext;
-use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter, sea_query::Expr};
+use sea_orm::{
+    ColumnTrait, ConnectionTrait, EntityTrait, PaginatorTrait, QueryFilter, TransactionTrait,
+    sea_query::Expr,
+};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
-async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Result<Uuid> {
+pub(super) async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Result<Uuid> {
     let reserved = f
         .app
         .files
@@ -41,15 +46,12 @@ async fn uploaded(f: &Fixture, organization_id: Uuid) -> anyhow::Result<Uuid> {
     for header in &transfer.headers {
         request = request.header(&header.name, &header.value);
     }
-    anyhow::ensure!(
-        request
-            .send()
-            .await
-            .map_err(|_| anyhow::anyhow!("direct PUT failed"))?
-            .status()
-            .is_success(),
-        "direct PUT refused"
-    );
+    let status = request
+        .send()
+        .await
+        .map_err(|_| anyhow::anyhow!("direct PUT failed"))?
+        .status();
+    anyhow::ensure!(status.is_success(), "direct PUT refused with {status}");
     f.app
         .files
         .complete_upload(
@@ -186,5 +188,77 @@ async fn attachments_reject_cross_organization_files_and_cleanup_cascades_only_l
             .await?
             .is_some()
     );
+    f.finish().await
+}
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL, SeaweedFS, and Meilisearch; run just test-content"]
+async fn external_posts_keep_the_same_revision_while_attachments_change() -> anyhow::Result<()> {
+    let f = Fixture::new(true, false).await?;
+    let mut files = [
+        uploaded(&f, f.organization_id).await?,
+        uploaded(&f, f.organization_id).await?,
+    ];
+    files.sort_unstable();
+    let original = f
+        .app
+        .posts
+        .create_post(
+            &f.owner,
+            f.organization_id,
+            SavePost {
+                title: "Snapshot".into(),
+                body: "First revision".into(),
+                state: PostPublication::Published,
+                attachment_ids: vec![files[1], files[0]],
+                expected_version: 0,
+            },
+            TraceContext::default(),
+        )
+        .await?;
+    assert_eq!(original.attachment_ids, files);
+    let credential = super::http::posts_credential(&f).await?;
+    let server = f.server();
+    let read = || {
+        server
+            .get("/api/v1/external/posts")
+            .add_header(header::AUTHORIZATION, &credential)
+    };
+    let edit = f.database.connection.begin().await?;
+    // SeaQuery has no table lock. Block only the second query until the edit commits.
+    edit.execute_unprepared("LOCK TABLE post_attachments IN ACCESS EXCLUSIVE MODE")
+        .await?;
+    post::Entity::update_many()
+        .filter(post::Column::Id.eq(original.id))
+        .col_expr(post::Column::Body, Expr::value("Second revision"))
+        .col_expr(post::Column::Version, Expr::value(2_i64))
+        .exec(&edit)
+        .await?;
+    post_attachment::Entity::delete_many()
+        .filter(post_attachment::Column::PostId.eq(original.id))
+        .exec(&edit)
+        .await?;
+    let commit = async {
+        let waiting = f
+            .database
+            .wait_for_blocked_queries("%post_attachments%", 1)
+            .await;
+        edit.commit().await?;
+        waiting
+    };
+    let (response, synchronized) = tokio::join!(async { read().await }, commit);
+    synchronized?;
+    response.assert_status_ok();
+    let previous = &response.json::<Value>()["items"][0];
+    assert_eq!(previous["version"], 1);
+    assert_eq!(previous["body"], "First revision");
+    assert_eq!(previous["attachment_ids"], json!(files));
+
+    let response = read().await;
+    response.assert_status_ok();
+    let current = &response.json::<Value>()["items"][0];
+    assert_eq!(current["version"], 2);
+    assert_eq!(current["body"], "Second revision");
+    assert_eq!(current["attachment_ids"], json!([]));
     f.finish().await
 }

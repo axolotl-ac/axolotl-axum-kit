@@ -1,5 +1,5 @@
 use super::{
-    AuthenticatedSession, IdentityService,
+    AuthenticatedSession, IdentityService, lock_authenticated_account,
     repository::{accounts, security},
     validation::validate_new_password,
 };
@@ -32,9 +32,8 @@ impl IdentityService {
         }
         let password_hash = self.hash_new_password(new_password).await?;
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         // Another request can add a password after the unlocked snapshot.
         if account.password_hash.is_some() {
             return Err(ApplicationError::Conflict);

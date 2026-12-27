@@ -9,6 +9,7 @@ use crate::{
 };
 use jobs::TraceContext;
 use sea_orm::TransactionTrait;
+use sea_orm::sea_query::LockType;
 use uuid::Uuid;
 
 impl PostService {
@@ -22,16 +23,21 @@ impl PostService {
         trace: TraceContext,
     ) -> ApplicationResult<CommentSummary> {
         validation::comment(&body)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let row = repository::lock(&transaction, organization_id, post_id)
-            .await?
-            .ok_or(ApplicationError::NotFound)?;
+        let row = repository::lock(
+            &transaction,
+            organization_id,
+            post_id,
+            LockType::NoKeyUpdate,
+        )
+        .await?
+        .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
-        self.identity.authorization.require_post(
+        self.authorization.require_post(
             actor.principal,
             Action::CreateComment,
             facts(&row, organization.owner_id),
@@ -64,12 +70,12 @@ impl PostService {
             actor.account_id()
         );
         let page = ChronologicalPageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let row = repository::lock(&transaction, organization_id, post_id)
+        let row = repository::lock(&transaction, organization_id, post_id, LockType::Share)
             .await?
             .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
@@ -97,19 +103,24 @@ impl PostService {
         expected_version: i64,
         trace: TraceContext,
     ) -> ApplicationResult<()> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let row = repository::lock(&transaction, organization_id, post_id)
-            .await?
-            .ok_or(ApplicationError::NotFound)?;
+        let row = repository::lock(
+            &transaction,
+            organization_id,
+            post_id,
+            LockType::NoKeyUpdate,
+        )
+        .await?
+        .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
         let comment = repository::lock_comment(&transaction, post_id, comment_id)
             .await?
             .ok_or(ApplicationError::NotFound)?;
-        self.identity.authorization.require_delete_comment(
+        self.authorization.require_delete_comment(
             actor.principal,
             comment.id,
             comment.author_id,
@@ -124,16 +135,15 @@ impl PostService {
             .checked_add(1)
             .ok_or(ApplicationError::Conflict)?;
         repository::tombstone_comment(&transaction, comment, version).await?;
-        self.identity
-            .record_resource_security_event(
-                &transaction,
-                Some(actor.account_id()),
-                "comment_deleted",
-                "comment",
-                comment_id,
-                trace,
-            )
-            .await?;
+        crate::identity::record_resource_security_event(
+            &transaction,
+            Some(actor.account_id()),
+            "comment_deleted",
+            "comment",
+            comment_id,
+            trace,
+        )
+        .await?;
         transaction.commit().await?;
         Ok(())
     }

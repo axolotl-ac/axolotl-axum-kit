@@ -135,12 +135,12 @@ pub async fn list_ready(
 pub async fn ready_candidates(
     connection: &impl ConnectionTrait,
     organization_id: Uuid,
-    candidate_ids: Vec<Uuid>,
+    candidate_ids: &[Uuid],
 ) -> Result<Vec<file::Model>, DbErr> {
     file::Entity::find()
         .filter(file::Column::OrganizationId.eq(organization_id))
         .filter(file::Column::State.eq(FileState::Ready))
-        .filter(file::Column::Id.is_in(candidate_ids))
+        .filter(file::Column::Id.is_in(candidate_ids.iter().copied()))
         .all(connection)
         .await
 }

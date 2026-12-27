@@ -4,13 +4,12 @@ use crate::{
     database::database_time,
     identity::AuthenticatedSession,
     pagination::{NumberedPageRequest, SEARCH_WINDOW_LIMIT, SearchPage},
-    search::versioned_candidates,
+    search::{in_search_order, versioned_candidates},
 };
 use jobs::{Claim, HandlerFailure, TraceContext};
 use sea_orm::{
-    ActiveModelTrait, EntityTrait, IntoActiveModel, Order, QueryFilter, QueryOrder, QuerySelect,
-    Set, TransactionTrait,
-    sea_query::{LockType, NullOrdering},
+    ActiveModelTrait, EntityTrait, IntoActiveModel, QueryFilter, QuerySelect, Set,
+    TransactionTrait, sea_query::LockType,
 };
 use uuid::Uuid;
 
@@ -53,11 +52,11 @@ impl ProfileService {
                 SEARCH_WINDOW_LIMIT,
             )
             .await?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let mut rows = repository::visible_in_organization(organization_id)
+        let rows = repository::visible_in_organization(organization_id)
             .filter(versioned_candidates(
                 &hits,
                 (profile::Entity, profile::Column::Id),
@@ -65,11 +64,7 @@ impl ProfileService {
             ))
             .all(&transaction)
             .await?;
-        rows.sort_by_key(|row| {
-            hits.iter()
-                .position(|hit| hit.id == row.id)
-                .unwrap_or(usize::MAX)
-        });
+        let rows = in_search_order(rows, hits.into_iter().map(|hit| hit.id), |row| row.id);
         transaction.commit().await?;
         Ok(page.from_authorized_rows(rows.into_iter().map(Into::into).collect()))
     }
@@ -99,19 +94,17 @@ impl ProfileService {
         let Some(search) = &self.search else {
             return Ok(());
         };
-        let Some(snapshot) = repository::for_account(&self.identity.database, account_id).await?
-        else {
+        let Some(snapshot) = repository::for_account(&self.database, account_id).await? else {
             return Ok(());
         };
-        let organizations =
-            repository::organization_ids(&self.identity.database, account_id).await?;
-        let active = repository::active(&self.identity.database, account_id).await?;
+        let organizations = repository::organization_ids(&self.database, account_id).await?;
+        let active = repository::active(&self.database, account_id).await?;
         if active && !organizations.is_empty() {
             search.upsert(serde_json::json!({"id":snapshot.id,"version":snapshot.version,"organization_ids":organizations,"display_name":snapshot.display_name,"bio":snapshot.bio})).await?;
         } else {
             search.delete(snapshot.id).await?;
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let Some(current) = profile::Entity::find_by_id(snapshot.id)
             .lock(LockType::NoKeyUpdate)
             .one(&transaction)
@@ -137,22 +130,20 @@ impl ProfileService {
         if self.search.is_none() {
             return Ok(0);
         }
-        let transaction = self.identity.database.begin().await?;
-        let profiles = profile::Entity::find()
-            .order_by_with_nulls(
-                profile::Column::SearchReconciledAt,
-                Order::Asc,
-                NullOrdering::First,
-            )
-            .order_by_asc(profile::Column::Id)
-            .limit(100)
-            .all(&transaction)
-            .await?;
-        for profile in &profiles {
-            super::enqueue_search(&transaction, profile.account_id, TraceContext::default())
-                .await?;
+        let transaction = self.database.begin().await?;
+        let targets = crate::search::repair_targets::<profile::Entity>(
+            &transaction,
+            PROFILE_SEARCH_JOB,
+            "account_id",
+            profile::Column::AccountId,
+            profile::Column::SearchReconciledAt,
+            profile::Column::Id,
+        )
+        .await?;
+        for &id in &targets {
+            super::enqueue_search(&transaction, id, TraceContext::default()).await?;
         }
         transaction.commit().await?;
-        Ok(profiles.len() as u64)
+        Ok(targets.len() as u64)
     }
 }

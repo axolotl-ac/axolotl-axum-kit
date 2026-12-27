@@ -16,7 +16,7 @@ impl NotificationService {
                 "invalid notification retention",
             ));
         }
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let now = database_time(&transaction).await?;
         let devices = push_device::Entity::find()
             .select_only()

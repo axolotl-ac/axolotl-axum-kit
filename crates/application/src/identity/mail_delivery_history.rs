@@ -1,5 +1,5 @@
 use super::{
-    AuthenticatedSession, IdentityService, MailDeliveryPurpose,
+    AuthenticatedSession, IdentityService, MailDeliveryPurpose, lock_authenticated_account,
     repository::mail_delivery_history::{self, DeliveryRow},
     service::principal,
 };
@@ -144,9 +144,8 @@ impl IdentityService {
         transaction: &DatabaseTransaction,
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<()> {
-        let account = self
-            .lock_authenticated_account(transaction, actor, false)
-            .await?;
+        let account =
+            lock_authenticated_account(transaction, actor, &self.authorization, false).await?;
         self.authorization.require(
             principal(&account),
             Action::ReadMailDeliveryHistory,

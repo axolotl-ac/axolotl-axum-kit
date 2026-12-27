@@ -8,6 +8,8 @@ mod http;
 mod notifications;
 #[path = "content/posts.rs"]
 mod posts;
+#[path = "content/repair.rs"]
+mod repair;
 #[path = "content/search.rs"]
 mod search;
 mod support;

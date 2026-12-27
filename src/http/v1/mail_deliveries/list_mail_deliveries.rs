@@ -12,6 +12,7 @@ use validator::Validate;
 
 #[derive(Deserialize, IntoParams, Validate)]
 #[serde(deny_unknown_fields)]
+#[into_params(parameter_in = Query)]
 pub struct MailDeliveryQuery {
     pub account_id: Option<Uuid>,
     #[validate(range(min = 1, max = 100))]

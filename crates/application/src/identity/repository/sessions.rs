@@ -66,15 +66,17 @@ pub async fn touch_session(
     session_id: Uuid,
     now: DateTime<Utc>,
     idle_expires_at: DateTime<Utc>,
-) -> Result<(), DbErr> {
-    session::Entity::update_many()
+) -> Result<bool, DbErr> {
+    Ok(session::Entity::update_many()
         .col_expr(session::Column::LastSeenAt, Expr::value(now))
         .col_expr(session::Column::IdleExpiresAt, Expr::value(idle_expires_at))
         .filter(session::Column::Id.eq(session_id))
+        .filter(Expr::col(session::Column::ExpiresAt).gt(Func::cust("clock_timestamp")))
         .filter(Expr::col(session::Column::IdleExpiresAt).gt(Func::cust("clock_timestamp")))
         .exec(transaction)
-        .await?;
-    Ok(())
+        .await?
+        .rows_affected
+        == 1)
 }
 pub async fn revoke_session(
     transaction: &DatabaseTransaction,

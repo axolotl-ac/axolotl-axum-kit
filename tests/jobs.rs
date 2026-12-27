@@ -9,6 +9,12 @@ use std::time::Duration;
 use test_support::TestDatabase;
 use uuid::Uuid;
 
+#[path = "jobs/claim_index.rs"]
+mod claim_index;
+
+#[path = "jobs/leases.rs"]
+mod leases;
+
 #[path = "jobs/retention.rs"]
 mod retention;
 

@@ -1,7 +1,11 @@
 mod support;
 
+#[path = "api/cors.rs"]
+mod cors;
 #[path = "api/mail_deliveries.rs"]
 mod mail_deliveries;
+#[path = "api/openapi.rs"]
+mod openapi;
 use axum::http::{StatusCode, header};
 use axum_test::TestServer;
 use kit::{bootstrap::bootstrap, http::build_router};
@@ -148,6 +152,12 @@ async fn organizations_are_scoped_for_detail_list_and_updates() -> anyhow::Resul
     let server = TestServer::new(build_router(app.clone(), settings.http));
     let authorization = format!("Bearer {}", owner_credentials.token);
     let other_authorization = format!("Bearer {}", other_credentials.token);
+    server
+        .post("/api/v1/organizations")
+        .add_header(header::AUTHORIZATION, &authorization)
+        .json(&json!({"name":"invalid\0name"}))
+        .await
+        .assert_status_bad_request();
     let created = server
         .post("/api/v1/organizations")
         .add_header(header::AUTHORIZATION, &authorization)
@@ -171,6 +181,12 @@ async fn organizations_are_scoped_for_detail_list_and_updates() -> anyhow::Resul
         .await
         .json();
     assert_eq!(hidden["items"], json!([]));
+    server
+        .put(&organization_url)
+        .add_header(header::AUTHORIZATION, &authorization)
+        .json(&json!({"name":"invalid\nname","expected_version":1}))
+        .await
+        .assert_status_bad_request();
     server
         .put(&organization_url)
         .add_header(header::AUTHORIZATION, &authorization)

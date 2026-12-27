@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use application::{
     config::SecretString,
-    files::{S3Settings, SearchSettings},
+    files::SearchSettings,
     identity::{AuthenticatedSession, SessionCredentials},
     posts::{PostPublication, PostSummary, SavePost},
 };
@@ -35,13 +35,13 @@ impl Fixture {
         let mut settings = crate::support::settings(&database)?;
         if integrations {
             let endpoint: url::Url = std::env::var("TEST_MEILISEARCH_URL")?.parse()?;
-            let storage: url::Url = std::env::var("TEST_S3_ENDPOINT")?.parse()?;
-            for url in [&endpoint, &storage] {
-                anyhow::ensure!(
-                    matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
-                    "integration services must be local"
-                );
-            }
+            anyhow::ensure!(
+                matches!(
+                    endpoint.host_str(),
+                    Some("localhost" | "127.0.0.1" | "[::1]")
+                ),
+                "search integration must be local"
+            );
             let search = |name: &str| SearchSettings {
                 endpoint: endpoint.clone(),
                 api_key: SecretString::new("kit-local-meilisearch-key-development-only"),
@@ -51,15 +51,7 @@ impl Fixture {
             settings.files.search = Some(search("files"));
             settings.post_search = Some(search("posts"));
             settings.profile_search = Some(search("profiles"));
-            settings.files.storage = Some(S3Settings {
-                endpoint: storage,
-                public_endpoint: None,
-                bucket: format!("content-{}", Uuid::now_v7().simple()),
-                region: "us-east-1".into(),
-                access_key: SecretString::new("kit-local-access"),
-                secret_key: SecretString::new("kit-local-development-secret-only"),
-                allow_http: true,
-            });
+            settings.files.storage = Some(test_support::storage::settings()?);
             settings.files.browser_origins = vec!["http://localhost:3000".into()];
         }
         if fcm {

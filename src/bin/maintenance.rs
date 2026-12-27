@@ -1,4 +1,4 @@
-use kit::{bootstrap::bootstrap, config::Settings, maintenance, observability, runtime};
+use kit::{bootstrap::bootstrap_background, config::Settings, maintenance, observability, runtime};
 use sentry::SentryFutureExt;
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
@@ -7,7 +7,7 @@ use tokio_util::sync::CancellationToken;
 async fn main() -> anyhow::Result<()> {
     let settings = Settings::from_environment()?;
     let _telemetry = observability::initialize(&settings.observability)?;
-    let app = bootstrap(&settings).await?;
+    let app = bootstrap_background(&settings).await?;
     let queue = app.queue.for_queue(maintenance::MAINTENANCE_QUEUE)?;
     let shutdown = CancellationToken::new();
     tracing::info!(

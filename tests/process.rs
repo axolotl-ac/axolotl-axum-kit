@@ -15,6 +15,8 @@ mod load;
 mod api_access;
 #[path = "process/maintenance.rs"]
 mod maintenance;
+#[path = "process/oidc.rs"]
+mod oidc;
 
 struct RunningProcess {
     child: Child,
@@ -95,9 +97,9 @@ impl ProcessEnvironment {
         command
             .args(arguments)
             .current_dir(self.directory.path())
+            .env_remove("OIDC_PROVIDERS")
             .envs(&self.values)
             .env_remove("SENTRY_DSN")
-            .env_remove("OIDC_PROVIDERS")
             .env_remove("OIDC_PROVIDER")
             .env_remove("OIDC_ISSUER")
             .env_remove("OIDC_CLIENT_ID")

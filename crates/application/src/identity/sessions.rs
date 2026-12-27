@@ -1,5 +1,6 @@
 use super::{
     AccountSummary, AuthenticatedSession, IdentityService, SessionCredentials, SessionSummary,
+    lock_authenticated_account,
     repository::{accounts, security, sessions},
     service::{principal, require_authenticatable_account},
     session_expiry::session_expires_at,
@@ -14,6 +15,8 @@ use chrono::Duration;
 use jobs::TraceContext;
 use sea_orm::TransactionTrait;
 use uuid::Uuid;
+
+const SESSION_TOUCH_INTERVAL: Duration = Duration::minutes(1);
 
 impl IdentityService {
     #[tracing::instrument(skip_all)]
@@ -43,8 +46,11 @@ impl IdentityService {
             return Err(ApplicationError::Unauthenticated);
         }
         let now = database_time(&transaction).await?;
-        if now - session.last_seen_at >= Duration::minutes(1) {
-            sessions::touch_session(
+        // A short idle window can expire before the next throttled write.
+        let short_window =
+            self.settings.session_idle_seconds < 2 * SESSION_TOUCH_INTERVAL.num_seconds();
+        if short_window || now - session.last_seen_at >= SESSION_TOUCH_INTERVAL {
+            let renewed = sessions::touch_session(
                 &transaction,
                 session.id,
                 now,
@@ -52,6 +58,9 @@ impl IdentityService {
                     .min(session.expires_at),
             )
             .await?;
+            if !renewed {
+                return Err(ApplicationError::Unauthenticated);
+            }
         }
         let actor = AuthenticatedSession {
             principal: principal(&account),
@@ -68,9 +77,8 @@ impl IdentityService {
         actor: &AuthenticatedSession,
     ) -> ApplicationResult<AccountSummary> {
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         transaction.commit().await?;
         Ok(account.into())
     }
@@ -84,8 +92,7 @@ impl IdentityService {
         let scope = format!("sessions:{}", actor.account_id());
         let page = PageRequest::parse(limit, cursor, &scope)?;
         let transaction = self.database.begin().await?;
-        self.lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let sessions = sessions::list_for_account(&transaction, actor.account_id(), page).await?;
         transaction.commit().await?;
         Ok(Page::from_rows(
@@ -103,8 +110,7 @@ impl IdentityService {
         trace: TraceContext,
     ) -> ApplicationResult<SessionCredentials> {
         let transaction = self.database.begin().await?;
-        self.lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let session = sessions::find_by_id(&transaction, actor.session_id())
             .await?
             .ok_or(ApplicationError::Unauthenticated)?;
@@ -132,8 +138,7 @@ impl IdentityService {
         trace: TraceContext,
     ) -> ApplicationResult<()> {
         let transaction = self.database.begin().await?;
-        self.lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         if !sessions::revoke_session(&transaction, actor.account_id(), session_id).await? {
             return Err(ApplicationError::NotFound);
         }
@@ -154,8 +159,7 @@ impl IdentityService {
         trace: TraceContext,
     ) -> ApplicationResult<()> {
         let transaction = self.database.begin().await?;
-        self.lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         sessions::revoke_all(&transaction, actor.account_id()).await?;
         security::append_audit(
             &transaction,
@@ -174,9 +178,8 @@ impl IdentityService {
         trace: TraceContext,
     ) -> ApplicationResult<()> {
         let transaction = self.database.begin().await?;
-        let account = self
-            .lock_authenticated_account(&transaction, actor, true)
-            .await?;
+        let account =
+            lock_authenticated_account(&transaction, actor, &self.authorization, true).await?;
         accounts::set_active(&transaction, account, false).await?;
         self.revoke_account_credentials(&transaction, actor.account_id())
             .await?;

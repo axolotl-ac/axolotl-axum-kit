@@ -54,29 +54,56 @@ pub async fn connect_database(settings: &DatabaseSettings) -> anyhow::Result<Dat
 }
 
 pub async fn bootstrap(settings: &Settings) -> anyhow::Result<Application> {
+    assemble(settings, settings.oidc.clone()).await
+}
+
+/// These processes never start login flows or handle callbacks.
+pub async fn bootstrap_background(settings: &Settings) -> anyhow::Result<Application> {
+    assemble(settings, Vec::new()).await
+}
+
+async fn assemble(
+    settings: &Settings,
+    providers: Vec<application::identity::oidc::ProviderSettings>,
+) -> anyhow::Result<Application> {
     let database = connect_database(&settings.database).await?;
     migration::require_current_schema(&database).await?;
     let authorization = Arc::new(Authorization::new()?);
-    let identity =
-        IdentityService::new(database.clone(), settings.identity.clone(), authorization).await?;
-    let oidc = OidcService::discover(identity.clone(), settings.oidc.clone()).await?;
+    let identity = IdentityService::new(
+        database.clone(),
+        settings.identity.clone(),
+        authorization.clone(),
+    )
+    .await?;
+    let oidc = OidcService::discover(identity.clone(), providers).await?;
     let human_verification = HumanVerificationService::new(settings.human_verification.clone())?;
-    let organizations = OrganizationService::new(identity.clone());
-    let api_access = ApiAccessService::new(identity.clone(), organizations.clone());
+    let organizations = OrganizationService::new(
+        database.clone(),
+        authorization.clone(),
+        settings.profile_search.is_some(),
+    );
+    let api_access = ApiAccessService::new(database.clone(), organizations.clone());
     let files = FileService::new(
-        identity.clone(),
+        database.clone(),
         organizations.clone(),
         settings.files.clone(),
     )?;
     let mailer = Mailer::new(&settings.smtp)?;
     let profiles = ProfileService::new(
-        identity.clone(),
+        database.clone(),
+        authorization.clone(),
         organizations.clone(),
         settings.profile_search.clone(),
     )?;
-    let notifications = NotificationService::new(identity.clone(), settings.fcm.clone())?;
+    let notifications = NotificationService::new(
+        database.clone(),
+        authorization.clone(),
+        settings.identity.secret_keys.clone(),
+        settings.fcm.clone(),
+    )?;
     let posts = PostService::new(
-        identity.clone(),
+        database.clone(),
+        authorization,
         organizations.clone(),
         files.clone(),
         notifications.clone(),

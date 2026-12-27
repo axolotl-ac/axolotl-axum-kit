@@ -1,16 +1,19 @@
 use super::{entities::organization, repository, validation::normalize_name};
 use crate::{
     ApplicationError, ApplicationResult,
-    authorization::Action,
-    identity::{AuthenticatedSession, IdentityService},
+    authorization::{Action, Authorization},
+    identity::{AuthenticatedSession, lock_authenticated_account},
     pagination::{Page, PageRequest},
 };
-use sea_orm::{DatabaseTransaction, TransactionTrait};
+use sea_orm::{DatabaseConnection, DatabaseTransaction, TransactionTrait, sea_query::LockType};
+use std::sync::Arc;
 use uuid::Uuid;
 
 #[derive(Clone)]
 pub struct OrganizationService {
-    pub(super) identity: IdentityService,
+    pub(super) database: DatabaseConnection,
+    pub(super) authorization: Arc<Authorization>,
+    profile_search_enabled: bool,
 }
 
 pub struct OrganizationSummary {
@@ -31,8 +34,27 @@ impl From<organization::Model> for OrganizationSummary {
 }
 
 impl OrganizationService {
-    pub fn new(identity: IdentityService) -> Self {
-        Self { identity }
+    pub fn new(
+        database: DatabaseConnection,
+        authorization: Arc<Authorization>,
+        profile_search_enabled: bool,
+    ) -> Self {
+        Self {
+            database,
+            authorization,
+            profile_search_enabled,
+        }
+    }
+
+    pub(super) async fn membership_changed(
+        &self,
+        transaction: &DatabaseTransaction,
+        account_id: Uuid,
+    ) -> ApplicationResult<()> {
+        if self.profile_search_enabled {
+            crate::profiles::membership_changed(transaction, account_id).await?;
+        }
+        Ok(())
     }
 
     #[tracing::instrument(skip_all, fields(account_id = %actor.account_id()))]
@@ -41,7 +63,7 @@ impl OrganizationService {
         actor: &AuthenticatedSession,
         name: String,
     ) -> ApplicationResult<OrganizationSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .create_organization_in_transaction(&transaction, actor, name)
             .await?;
@@ -56,12 +78,11 @@ impl OrganizationService {
         name: String,
     ) -> ApplicationResult<OrganizationSummary> {
         let name = normalize_name(&name)?;
-        self.identity
-            .lock_authenticated_account(transaction, actor, false)
-            .await?;
+        lock_authenticated_account(transaction, actor, &self.authorization, false).await?;
         let organization =
             repository::insert_organization(transaction, name, actor.account_id()).await?;
-        crate::profiles::membership_changed(transaction, actor.account_id()).await?;
+        self.membership_changed(transaction, actor.account_id())
+            .await?;
         Ok(organization.into())
     }
 
@@ -70,32 +91,53 @@ impl OrganizationService {
         actor: &AuthenticatedSession,
         organization_id: Uuid,
     ) -> ApplicationResult<OrganizationSummary> {
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         transaction.commit().await?;
         Ok(organization)
     }
 
+    /// Hold membership stable while other members read. Never upgrade this lock to write.
+    pub async fn require_member_for_read_in_transaction(
+        &self,
+        transaction: &DatabaseTransaction,
+        actor: &AuthenticatedSession,
+        organization_id: Uuid,
+    ) -> ApplicationResult<OrganizationSummary> {
+        self.require_member(transaction, actor, organization_id, LockType::Share)
+            .await
+    }
+
+    /// Take the write lock before any domain mutation.
     pub async fn require_member_in_transaction(
         &self,
         transaction: &DatabaseTransaction,
         actor: &AuthenticatedSession,
         organization_id: Uuid,
     ) -> ApplicationResult<OrganizationSummary> {
-        let account = self
-            .identity
-            .lock_authenticated_account(transaction, actor, false)
-            .await?;
-        let organization = repository::lock_organization(transaction, organization_id)
+        self.require_member(transaction, actor, organization_id, LockType::NoKeyUpdate)
+            .await
+    }
+
+    async fn require_member(
+        &self,
+        transaction: &DatabaseTransaction,
+        actor: &AuthenticatedSession,
+        organization_id: Uuid,
+        lock: LockType,
+    ) -> ApplicationResult<OrganizationSummary> {
+        let account =
+            lock_authenticated_account(transaction, actor, &self.authorization, false).await?;
+        let organization = repository::lock_organization(transaction, organization_id, lock)
             .await?
             .ok_or(ApplicationError::NotFound)?;
         let member = repository::is_member(transaction, organization.id, account.id).await?;
         if !member {
             return Err(ApplicationError::NotFound);
         }
-        self.identity.authorization.require(
+        self.authorization.require(
             crate::identity::service::principal(&account),
             Action::ReadOrganization,
             organization.id,
@@ -113,10 +155,8 @@ impl OrganizationService {
     ) -> ApplicationResult<Page<OrganizationSummary>> {
         let scope = format!("organizations:{}", actor.account_id());
         let page = PageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
-        self.identity
-            .lock_authenticated_account(&transaction, actor, false)
-            .await?;
+        let transaction = self.database.begin().await?;
+        lock_authenticated_account(&transaction, actor, &self.authorization, false).await?;
         let organizations =
             repository::list_for_member(&transaction, actor.account_id(), page).await?;
         transaction.commit().await?;
@@ -140,7 +180,7 @@ impl OrganizationService {
         name: String,
     ) -> ApplicationResult<OrganizationSummary> {
         let name = normalize_name(&name)?;
-        let transaction = self.identity.database.begin().await?;
+        let transaction = self.database.begin().await?;
         let organization = self
             .require_owner_in_transaction(&transaction, actor, organization_id, false)
             .await?;
@@ -159,18 +199,22 @@ impl OrganizationService {
         organization_id: Uuid,
         require_recent_authentication: bool,
     ) -> ApplicationResult<organization::Model> {
-        let account = self
-            .identity
-            .lock_authenticated_account(transaction, actor, require_recent_authentication)
-            .await?;
-        let organization = repository::lock_organization(transaction, organization_id)
-            .await?
-            .ok_or(ApplicationError::NotFound)?;
+        let account = lock_authenticated_account(
+            transaction,
+            actor,
+            &self.authorization,
+            require_recent_authentication,
+        )
+        .await?;
+        let organization =
+            repository::lock_organization(transaction, organization_id, LockType::NoKeyUpdate)
+                .await?
+                .ok_or(ApplicationError::NotFound)?;
         let member = repository::is_member(transaction, organization.id, account.id).await?;
         if !member {
             return Err(ApplicationError::NotFound);
         }
-        self.identity.authorization.require(
+        self.authorization.require(
             crate::identity::service::principal(&account),
             Action::ManageOrganization,
             organization.id,

@@ -2,4 +2,4 @@
 linker = "rust-lld.exe"
 
 [alias]
-xtask = "run --package xtask --"
+xtask = "run --locked --package xtask --"

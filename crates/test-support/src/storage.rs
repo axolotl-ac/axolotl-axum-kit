@@ -1,15 +1,29 @@
 //! Direct requests are confined to the disposable loopback storage fixture.
 
 use anyhow::{Result, ensure};
+use application::{config::SecretString, files::S3Settings};
 use reqwest::{Client, Method, RequestBuilder, redirect::Policy};
 use std::{net::SocketAddr, time::Duration};
 use url::Url;
 
-fn checked_url(endpoint: &str, target: &str) -> Result<Url> {
+// SeaweedFS allocates several volumes per bucket. UUID object keys isolate each test.
+pub const BUCKET: &str = "kit-files";
+
+pub fn settings() -> Result<S3Settings> {
+    Ok(S3Settings {
+        endpoint: checked_endpoint(&std::env::var("TEST_S3_ENDPOINT")?)?,
+        public_endpoint: None,
+        bucket: BUCKET.into(),
+        region: "us-east-1".into(),
+        access_key: SecretString::new("kit-local-access"),
+        secret_key: SecretString::new("kit-local-development-secret-only"),
+        allow_http: true,
+    })
+}
+
+fn checked_endpoint(endpoint: &str) -> Result<Url> {
     let endpoint =
         Url::parse(endpoint).map_err(|_| anyhow::anyhow!("invalid local storage endpoint"))?;
-    let target =
-        Url::parse(target).map_err(|_| anyhow::anyhow!("invalid local storage request URL"))?;
     ensure!(
         matches!(endpoint.scheme(), "http" | "https")
             && matches!(
@@ -19,8 +33,18 @@ fn checked_url(endpoint: &str, target: &str) -> Result<Url> {
             && endpoint.username().is_empty()
             && endpoint.password().is_none()
             && endpoint.query().is_none()
-            && endpoint.fragment().is_none()
-            && target.origin() == endpoint.origin()
+            && endpoint.fragment().is_none(),
+        "storage requests must use the configured loopback origin"
+    );
+    Ok(endpoint)
+}
+
+fn checked_url(endpoint: &str, target: &str) -> Result<Url> {
+    let endpoint = checked_endpoint(endpoint)?;
+    let target =
+        Url::parse(target).map_err(|_| anyhow::anyhow!("invalid local storage request URL"))?;
+    ensure!(
+        target.origin() == endpoint.origin()
             && target.username().is_empty()
             && target.password().is_none()
             && target.fragment().is_none(),
