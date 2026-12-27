@@ -111,31 +111,32 @@ async fn seed_accounts(database: &TestDatabase, count: usize) -> Result<Vec<Load
 }
 
 fn configure_file_integrations(environment: &mut ProcessEnvironment) -> Result<()> {
-    let storage_endpoint = std::env::var("TEST_S3_ENDPOINT")
-        .context("load tests require TEST_S3_ENDPOINT; run just load-test-local")?;
-    let search_endpoint = std::env::var("TEST_MEILISEARCH_URL")
-        .context("load tests require TEST_MEILISEARCH_URL; run just load-test-local")?;
-    let mut public_storage_endpoint: url::Url = storage_endpoint.parse()?;
+    let storage = test_support::storage::settings()
+        .context("load tests require a local TEST_S3_ENDPOINT; run just load-test-local")?;
+    let search_endpoint: url::Url = std::env::var("TEST_MEILISEARCH_URL")
+        .context("load tests require TEST_MEILISEARCH_URL; run just load-test-local")?
+        .parse()?;
+    ensure!(
+        matches!(
+            search_endpoint.host_str(),
+            Some("localhost" | "127.0.0.1" | "[::1]")
+        ),
+        "search integration must be local"
+    );
+    let mut public_storage_endpoint = storage.endpoint.clone();
     if !cfg!(target_os = "linux") {
         public_storage_endpoint.set_host(Some("host.docker.internal"))?;
     }
-    for endpoint in [&storage_endpoint, &search_endpoint] {
-        let url: url::Url = endpoint.parse()?;
-        ensure!(
-            matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]")),
-            "load test file integrations must be local"
-        );
-    }
     environment.values.extend(
         [
-            ("S3_ENDPOINT", storage_endpoint),
+            ("S3_ENDPOINT", storage.endpoint.to_string()),
             ("S3_PUBLIC_ENDPOINT", public_storage_endpoint.to_string()),
-            ("S3_BUCKET", test_support::storage::BUCKET.into()),
-            ("S3_REGION", "us-east-1".into()),
-            ("S3_ACCESS_KEY", "kit-local-access".into()),
-            ("S3_SECRET_KEY", "kit-local-development-secret-only".into()),
-            ("S3_ALLOW_HTTP", "true".into()),
-            ("MEILISEARCH_URL", search_endpoint),
+            ("S3_BUCKET", storage.bucket),
+            ("S3_REGION", storage.region),
+            ("S3_ACCESS_KEY", storage.access_key.expose().into()),
+            ("S3_SECRET_KEY", storage.secret_key.expose().into()),
+            ("S3_ALLOW_HTTP", storage.allow_http.to_string()),
+            ("MEILISEARCH_URL", search_endpoint.to_string()),
             (
                 "MEILISEARCH_API_KEY",
                 "kit-local-meilisearch-key-development-only".into(),
@@ -232,11 +233,11 @@ fn report_failure_diagnostics(process: &RunningProcess, name: &str) -> Result<()
 }
 
 #[tokio::test]
-#[ignore = "requires Docker k6, PostgreSQL, Mailpit, SeaweedFS and Meilisearch; run just load-test"]
+#[ignore = "requires Docker k6, PostgreSQL, Mailpit, SeaweedFS and Meilisearch; run just load-test-local"]
 async fn mixed_workload() -> Result<()> {
     ensure!(
         std::env::var("RUN_K6").as_deref() == Ok("true"),
-        "use just load-test"
+        "use just load-test-local"
     );
     let profile = std::env::var("K6_PROFILE").unwrap_or_else(|_| "smoke".into());
     let account_count = match profile.as_str() {
@@ -259,7 +260,16 @@ async fn mixed_workload() -> Result<()> {
     let result = async {
         let scripts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/load");
         let mut docker = Command::new("docker");
-        docker.args(["run", "--rm"]);
+        docker.args(["run", "--rm", "-e", "K6_NO_USAGE_REPORT=true"]);
+        // A private checkout can give only its owner access to the read-only scripts.
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::fs::MetadataExt;
+            let owner = scripts.metadata()?;
+            if owner.uid() != 0 {
+                docker.args(["--user", &format!("{}:{}", owner.uid(), owner.gid())]);
+            }
+        }
         // Linux host networking reaches the providers' loopback-only published ports.
         let host = if cfg!(target_os = "linux") {
             docker.args(["--network", "host"]);
@@ -295,7 +305,7 @@ async fn mixed_workload() -> Result<()> {
             .kill_on_drop(true)
             .status()
             .await?;
-        ensure!(status.success(), "k6 mixed-workload thresholds failed");
+        ensure!(status.success(), "k6 mixed workload failed ({status})");
         for account in &accounts {
             let recorded = api_usage::Entity::find()
                 .filter(api_usage::Column::ClientId.eq(account.api_client_id))

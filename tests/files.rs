@@ -181,7 +181,7 @@ fn s3_client(settings: &FileSettings) -> aws_sdk_s3::Client {
         aws_sdk_s3::Config::builder()
             .behavior_version(aws_sdk_s3::config::BehaviorVersion::latest())
             .endpoint_url(storage.endpoint.as_str())
-            .region(aws_sdk_s3::config::Region::new("us-east-1"))
+            .region(aws_sdk_s3::config::Region::new(storage.region.clone()))
             .credentials_provider(aws_sdk_s3::config::Credentials::new(
                 storage.access_key.expose(),
                 storage.secret_key.expose(),
