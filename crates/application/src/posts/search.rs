@@ -56,7 +56,7 @@ impl PostService {
         let transaction = self.identity.database.begin().await?;
         let organization = self
             .organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let mut rows = post::Entity::find()
             .filter(post::Column::OrganizationId.eq(organization_id))

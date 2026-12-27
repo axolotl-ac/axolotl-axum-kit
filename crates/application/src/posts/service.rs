@@ -18,6 +18,7 @@ use crate::{
     search::{SearchIndex, SearchSettings},
 };
 use jobs::TraceContext;
+use sea_orm::sea_query::LockType;
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, EntityTrait, IntoActiveModel, QueryFilter, QueryOrder,
     QuerySelect, Set, TransactionTrait,
@@ -122,10 +123,15 @@ impl PostService {
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let current = repository::lock(&transaction, organization_id, post_id)
-            .await?
-            .filter(|row| row.state != PostState::Deleted)
-            .ok_or(ApplicationError::NotFound)?;
+        let current = repository::lock(
+            &transaction,
+            organization_id,
+            post_id,
+            LockType::NoKeyUpdate,
+        )
+        .await?
+        .filter(|row| row.state != PostState::Deleted)
+        .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &current, organization.owner_id)?;
         self.identity.authorization.require_post(
             actor.principal,
@@ -172,9 +178,9 @@ impl PostService {
         let transaction = self.identity.database.begin().await?;
         let organization = self
             .organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let row = repository::lock(&transaction, organization_id, post_id)
+        let row = repository::lock(&transaction, organization_id, post_id, LockType::Share)
             .await?
             .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
@@ -204,7 +210,7 @@ impl PostService {
         let transaction = self.identity.database.begin().await?;
         let organization = self
             .organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let mut query = post::Entity::find()
             .filter(post::Column::OrganizationId.eq(organization_id))
@@ -250,10 +256,15 @@ impl PostService {
             .organizations
             .require_member_in_transaction(&transaction, actor, organization_id)
             .await?;
-        let row = repository::lock(&transaction, organization_id, post_id)
-            .await?
-            .filter(|row| row.state != PostState::Deleted)
-            .ok_or(ApplicationError::NotFound)?;
+        let row = repository::lock(
+            &transaction,
+            organization_id,
+            post_id,
+            LockType::NoKeyUpdate,
+        )
+        .await?
+        .filter(|row| row.state != PostState::Deleted)
+        .ok_or(ApplicationError::NotFound)?;
         self.require_read(actor, &row, organization.owner_id)?;
         self.identity.authorization.require_post(
             actor.principal,

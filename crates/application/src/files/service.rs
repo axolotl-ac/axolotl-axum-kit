@@ -238,7 +238,7 @@ impl FileService {
     ) -> ApplicationResult<FileSummary> {
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let file = require_scoped_file(
             repository::find(&transaction, file_id).await?,
@@ -265,7 +265,7 @@ impl FileService {
         let page = PageRequest::parse(limit, cursor, &scope)?;
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let files = repository::list_ready(&transaction, organization_id, page).await?;
         transaction.commit().await?;
@@ -287,7 +287,7 @@ impl FileService {
         let storage = self.require_storage()?;
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let file = require_scoped_file(
             repository::find(&transaction, file_id).await?,
@@ -362,7 +362,7 @@ impl FileService {
         let candidates = search.candidates(organization_id, query).await?;
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let mut files =
             repository::ready_candidates(&transaction, organization_id, candidates.clone()).await?;

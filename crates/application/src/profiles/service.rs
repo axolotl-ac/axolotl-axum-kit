@@ -112,7 +112,7 @@ impl ProfileService {
     ) -> ApplicationResult<ProfileSummary> {
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let profile = repository::visible_in_organization(organization_id)
             .filter(profile::Column::AccountId.eq(account_id))
@@ -134,7 +134,7 @@ impl ProfileService {
         let page = ChronologicalPageRequest::parse(limit, cursor, &scope)?;
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let rows = repository::visible_in_organization(organization_id)
             .filter(page.condition(

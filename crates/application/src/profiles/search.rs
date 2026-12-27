@@ -54,7 +54,7 @@ impl ProfileService {
             .await?;
         let transaction = self.identity.database.begin().await?;
         self.organizations
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         let mut rows = repository::visible_in_organization(organization_id)
             .filter(versioned_candidates(

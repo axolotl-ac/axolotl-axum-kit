@@ -15,8 +15,9 @@ at most 1,000 members. This small direct membership API does not implement
 email invitations, self-join, or ownership transfer.
 
 The service locks actor account, organization, post, comment, then attachment
-files in UUID order as needed. Parent locks use NO KEY UPDATE. Membership is
-checked under the organization lock before Cedar evaluates content facts.
+files in UUID order as needed. Read operations use shared organization and
+post locks. Mutations use `FOR NO KEY UPDATE`. The service checks membership
+under the organization lock before Cedar evaluates content facts.
 
 | Operation | Cedar rule |
 | --- | --- |

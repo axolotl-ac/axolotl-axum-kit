@@ -81,10 +81,11 @@ pub(super) async fn lock(
     transaction: &DatabaseTransaction,
     organization_id: Uuid,
     post_id: Uuid,
+    lock: LockType,
 ) -> Result<Option<post::Model>, sea_orm::DbErr> {
     post::Entity::find_by_id(post_id)
         .filter(post::Column::OrganizationId.eq(organization_id))
-        .lock(LockType::NoKeyUpdate)
+        .lock(lock)
         .one(transaction)
         .await
 }

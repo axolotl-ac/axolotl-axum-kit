@@ -5,7 +5,7 @@ use crate::{
     identity::{AuthenticatedSession, IdentityService},
     pagination::{Page, PageRequest},
 };
-use sea_orm::{DatabaseTransaction, TransactionTrait};
+use sea_orm::{DatabaseTransaction, TransactionTrait, sea_query::LockType};
 use uuid::Uuid;
 
 #[derive(Clone)]
@@ -88,23 +88,46 @@ impl OrganizationService {
     ) -> ApplicationResult<OrganizationSummary> {
         let transaction = self.identity.database.begin().await?;
         let organization = self
-            .require_member_in_transaction(&transaction, actor, organization_id)
+            .require_member_for_read_in_transaction(&transaction, actor, organization_id)
             .await?;
         transaction.commit().await?;
         Ok(organization)
     }
 
+    /// Hold membership stable while other members read. Never upgrade this lock to write.
+    pub async fn require_member_for_read_in_transaction(
+        &self,
+        transaction: &DatabaseTransaction,
+        actor: &AuthenticatedSession,
+        organization_id: Uuid,
+    ) -> ApplicationResult<OrganizationSummary> {
+        self.require_member(transaction, actor, organization_id, LockType::Share)
+            .await
+    }
+
+    /// Take the write lock before any domain mutation.
     pub async fn require_member_in_transaction(
         &self,
         transaction: &DatabaseTransaction,
         actor: &AuthenticatedSession,
         organization_id: Uuid,
     ) -> ApplicationResult<OrganizationSummary> {
+        self.require_member(transaction, actor, organization_id, LockType::NoKeyUpdate)
+            .await
+    }
+
+    async fn require_member(
+        &self,
+        transaction: &DatabaseTransaction,
+        actor: &AuthenticatedSession,
+        organization_id: Uuid,
+        lock: LockType,
+    ) -> ApplicationResult<OrganizationSummary> {
         let account = self
             .identity
             .lock_authenticated_account(transaction, actor, false)
             .await?;
-        let organization = repository::lock_organization(transaction, organization_id)
+        let organization = repository::lock_organization(transaction, organization_id, lock)
             .await?
             .ok_or(ApplicationError::NotFound)?;
         let member = repository::is_member(transaction, organization.id, account.id).await?;
@@ -179,9 +202,10 @@ impl OrganizationService {
             .identity
             .lock_authenticated_account(transaction, actor, require_recent_authentication)
             .await?;
-        let organization = repository::lock_organization(transaction, organization_id)
-            .await?
-            .ok_or(ApplicationError::NotFound)?;
+        let organization =
+            repository::lock_organization(transaction, organization_id, LockType::NoKeyUpdate)
+                .await?
+                .ok_or(ApplicationError::NotFound)?;
         let member = repository::is_member(transaction, organization.id, account.id).await?;
         if !member {
             return Err(ApplicationError::NotFound);

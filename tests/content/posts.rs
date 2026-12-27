@@ -293,3 +293,62 @@ async fn concurrent_edits_and_delete_comment_races_preserve_authority() -> anyho
     );
     f.finish().await
 }
+
+#[tokio::test]
+#[ignore = "requires PostgreSQL; run just test-content"]
+async fn concurrent_readers_share_organization_and_post_locks_until_revocation()
+-> anyhow::Result<()> {
+    use sea_orm::{QuerySelect, TransactionTrait};
+    use std::time::Duration;
+
+    let f = Fixture::new(false, false).await?;
+    let post = f
+        .post(&f.writer, "Shared", PostPublication::Published)
+        .await?;
+    let reading = f.database.connection.begin().await?;
+    let organizations = &f.app.organizations;
+    organizations
+        .require_member_for_read_in_transaction(&reading, &f.writer, f.organization_id)
+        .await?;
+    post::Entity::find_by_id(post.id)
+        .lock_shared()
+        .one(&reading)
+        .await?;
+
+    tokio::time::timeout(Duration::from_secs(3), async {
+        organizations
+            .get_organization(&f.owner, f.organization_id)
+            .await?;
+        f.app
+            .posts
+            .get_post(&f.owner, f.organization_id, post.id)
+            .await?;
+        f.app
+            .posts
+            .list_comments(&f.owner, f.organization_id, post.id, None, None)
+            .await?;
+        anyhow::Ok(())
+    })
+    .await??;
+
+    let removal = organizations.remove_member(&f.owner, f.organization_id, f.writer.account_id());
+    let release = async {
+        let waiting = f
+            .database
+            .wait_for_blocked_queries("%organizations%", 1)
+            .await;
+        reading.commit().await?;
+        waiting
+    };
+    let (removed, synchronized) = tokio::join!(removal, release);
+    synchronized?;
+    removed?;
+    assert!(matches!(
+        f.app
+            .posts
+            .get_post(&f.writer, f.organization_id, post.id)
+            .await,
+        Err(ApplicationError::NotFound)
+    ));
+    f.finish().await
+}

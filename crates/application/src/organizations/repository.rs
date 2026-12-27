@@ -94,10 +94,10 @@ pub async fn insert_organization(
 pub async fn lock_organization(
     transaction: &DatabaseTransaction,
     organization_id: Uuid,
+    lock: LockType,
 ) -> Result<Option<organization::Model>, DbErr> {
-    // Serialize organization changes without blocking child foreign-key checks.
     organization::Entity::find_by_id(organization_id)
-        .lock(LockType::NoKeyUpdate)
+        .lock(lock)
         .one(transaction)
         .await
 }
