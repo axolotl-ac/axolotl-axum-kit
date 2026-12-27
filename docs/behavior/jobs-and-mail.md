@@ -8,8 +8,10 @@ Do not put credentials or bodies in queue metadata or tracing fields.
 Workers claim ready rows with PostgreSQL row locks and SKIP LOCKED. The
 `jobs_queue_unfinished` index orders unfinished rows by queue, availability
 time and UUID. The claim query uses `finished_at IS NULL` to match that index.
-It checks availability for pending work and lease expiry for running work.
-Both checks use database time. Locked rows do not block the next eligible job.
+The table requires a lease only for running jobs. The query compares
+`COALESCE(lease_until, available_at)` to database time. A provider delay
+can defer a retry. It cannot delay recovery of an expired lease.
+Locked rows do not block the next eligible job.
 
 Every attempt has a new UUIDv7 claim token and a history row. Heartbeat and
 completion require the current token, running state, and a live lease.

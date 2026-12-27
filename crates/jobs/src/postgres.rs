@@ -6,7 +6,7 @@ use chrono::{DateTime, Duration, Utc};
 use sea_orm::{
     ActiveModelTrait, ColumnTrait, Condition, ConnectionTrait, DatabaseConnection,
     DatabaseTransaction, DbErr, EntityTrait, ExprTrait, IntoActiveModel, QueryFilter, QueryOrder,
-    QuerySelect, QueryTrait, Set, TransactionTrait,
+    QuerySelect, QueryTrait, Select, Set, TransactionTrait,
     sea_query::{Expr, Func, LockBehavior, LockType, OnConflict, Query},
 };
 use serde::{Deserialize, Serialize};
@@ -77,18 +77,23 @@ pub async fn enqueue<T: Serialize>(
     Ok(())
 }
 
+// The jobs CHECK constraints make unfinished rows exactly the pending and
+// running jobs. Match the partial index without estimating each state's share.
+fn unfinished_jobs(queue: &str) -> Select<job::Entity> {
+    job::Entity::find()
+        .filter(job::Column::Queue.eq(queue))
+        .filter(job::Column::FinishedAt.is_null())
+}
+
 /// Match targets with no pending or running application job for the given payload ID.
 pub fn without_active_job(job_kind: &str, payload_key: &str, target: impl ColumnTrait) -> Expr {
     let payload_id = Func::cust("jsonb_extract_path_text")
         .arg(job::Column::Payload.into_expr())
         .arg(payload_key.to_owned());
-    let active = job::Entity::find()
+    let active = unfinished_jobs(APPLICATION_QUEUE)
         .select_only()
         .column(job::Column::Id)
-        .filter(job::Column::Queue.eq(APPLICATION_QUEUE))
-        .filter(job::Column::FinishedAt.is_null())
         .filter(job::Column::Kind.eq(job_kind))
-        .filter(job::Column::State.is_in([JobState::Pending, JobState::Running]))
         .filter(target.into_expr().cast_as("text").eq(payload_id))
         .into_query();
     Expr::not_exists(active)
@@ -167,30 +172,14 @@ impl PostgresQueue {
         }
         loop {
             let transaction = self.database.begin().await?;
-            // The jobs CHECK ties finished_at to terminal states. Match the partial
-            // index explicitly so PostgreSQL can read both branches in claim order.
-            let candidate = job::Entity::find()
-                .filter(job::Column::Queue.eq(&self.queue))
-                .filter(job::Column::FinishedAt.is_null())
-                .filter(
-                    Condition::any()
-                        .add(
-                            Condition::all()
-                                .add(job::Column::State.eq(JobState::Pending))
-                                .add(
-                                    Expr::col(job::Column::AvailableAt)
-                                        .lte(Func::cust("clock_timestamp")),
-                                ),
-                        )
-                        .add(
-                            Condition::all()
-                                .add(job::Column::State.eq(JobState::Running))
-                                .add(
-                                    Expr::col(job::Column::LeaseUntil)
-                                        .lte(Func::cust("clock_timestamp")),
-                                ),
-                        ),
-                )
+            // Only running jobs have a lease. Its expiry governs recovery even
+            // when a provider has already deferred the next attempt.
+            let eligible_at = Func::coalesce([
+                job::Column::LeaseUntil.into_expr(),
+                job::Column::AvailableAt.into_expr(),
+            ]);
+            let candidate = unfinished_jobs(&self.queue)
+                .filter(Expr::expr(eligible_at).lte(Func::cust("clock_timestamp")))
                 .order_by_asc(job::Column::AvailableAt)
                 .order_by_asc(job::Column::Id)
                 .lock_with_behavior(LockType::Update, LockBehavior::SkipLocked)
@@ -300,15 +289,18 @@ impl PostgresQueue {
         // PostgreSQL can evaluate an UPDATE predicate before waiting for the row.
         // Skip already expired claims. Recheck the clock in the write after locking.
         // Await rollback on a lost lease so SKIP LOCKED recovery can see the row.
-        job::Entity::find()
+        let locked = job::Entity::find()
             .select_only()
             .column(job::Column::Id)
             .filter(valid_claim(claim))
             .lock(LockType::NoKeyUpdate)
             .into_tuple::<Uuid>()
             .one(&transaction)
-            .await?
-            .ok_or(JobError::LeaseLost)?;
+            .await?;
+        if locked.is_none() {
+            transaction.rollback().await?;
+            return Err(JobError::LeaseLost);
+        }
         Ok(transaction)
     }
 
