@@ -96,7 +96,8 @@ short transaction, locks the client and then the key, and repeats credential,
 expiry, client-state, scope, and allocation checks. It reads database time after
 those locks. Both counters and one UUIDv7 admission record commit atomically.
 The organization service supplies its scoped projection in that transaction.
-Post listing starts a separate scoped read transaction after admission commits.
+Post listing starts a separate read-only transaction after admission commits.
+Repeatable read keeps posts and their attachment links in one snapshot.
 That read cannot refund admission if it later fails. New external writes need
 an explicit business transaction/idempotency contract.
 No network request, response streaming, or external processing runs under these

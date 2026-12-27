@@ -1,6 +1,9 @@
 use super::{PostService, PostSummary, entities::post, repository, types::facts};
 use crate::{ApplicationError, ApplicationResult, api_access::ApiScope};
-use sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect, TransactionTrait};
+use sea_orm::{
+    AccessMode, ColumnTrait, EntityTrait, IsolationLevel, QueryFilter, QueryOrder, QuerySelect,
+    TransactionTrait,
+};
 
 impl PostService {
     pub async fn list_for_api_client(
@@ -18,7 +21,15 @@ impl PostService {
             grant.client_id()
         );
         let page = crate::pagination::ChronologicalPageRequest::parse(limit, cursor, &scope)?;
-        let transaction = self.identity.database.begin().await?;
+        // A concurrent edit can replace all links between the post and attachment queries.
+        let transaction = self
+            .identity
+            .database
+            .begin_with_config(
+                Some(IsolationLevel::RepeatableRead),
+                Some(AccessMode::ReadOnly),
+            )
+            .await?;
         let rows = post::Entity::find()
             .filter(post::Column::OrganizationId.eq(grant.organization_id()))
             .filter(repository::published_condition())

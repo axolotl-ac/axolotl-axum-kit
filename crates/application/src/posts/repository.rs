@@ -105,7 +105,6 @@ pub(super) async fn attachments(
         .filter(post_attachment::Column::PostId.is_in(post_ids))
         .filter(file::Column::OrganizationId.eq(organization_id))
         .filter(file::Column::State.eq(FileState::Ready))
-        .order_by_asc(post_attachment::Column::FileId)
         .all(connection)
         .await?;
     let mut attachments = BTreeMap::<Uuid, Vec<Uuid>>::new();

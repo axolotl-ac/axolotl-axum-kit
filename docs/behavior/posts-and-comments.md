@@ -45,6 +45,7 @@ Conflicts return 409. Deletion leaves a tombstone and clears the deleted row's
 text. The baseline does not provide wiki revision history or restoration.
 
 Up to ten distinct ready files from the same organization may be attached.
+All post responses list attachment IDs in ascending UUID order.
 The owning file service validates and locks them before replacing associations.
 Files retain their independent organization-wide access: connecting an original
 to a draft does not make the file private to the draft author. Missing/deleting

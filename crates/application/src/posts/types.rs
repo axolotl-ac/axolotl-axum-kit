@@ -50,7 +50,8 @@ pub struct PostSummary {
     pub attachment_ids: Vec<Uuid>,
 }
 impl PostSummary {
-    pub(super) fn from_model(row: post::Model, attachment_ids: Vec<Uuid>) -> Self {
+    pub(super) fn from_model(row: post::Model, mut attachment_ids: Vec<Uuid>) -> Self {
+        attachment_ids.sort_unstable();
         Self {
             id: row.id,
             organization_id: row.organization_id,
